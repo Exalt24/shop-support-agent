@@ -118,7 +118,7 @@ LLM_PROVIDER=xai XAI_API_KEY=... ./.venv/Scripts/python.exe -m uvicorn serve:app
 
 ## The support console (login, roles, many stores)
 
-A web console around the same engine. A team can use it, and a new store is a new row rather than a new build. `console_api/` (FastAPI) holds the rules. `console_web/` (Next.js) is the screen.
+A web console around the same engine. A team can use it, and a new store is a new row rather than a new build. `console_api/` (FastAPI) holds the rules. `console_web/` (Next.js App Router, Tailwind and MUI) is the screen.
 
 Sign in with email and password as an **admin** (everything for a store, the audit log, the policy editor) or an **agent** (inbox, handoffs, live chat, lookup). One person can belong to several stores. Tenant isolation is Postgres row level security, enabled and forced. The API connects as a role that cannot bypass it. Roles, pages, login rules, the demo logins and how to point it at another store are in [docs/support-console.md](docs/support-console.md).
 
