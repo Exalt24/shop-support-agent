@@ -10,7 +10,7 @@ import re
 HARD_TRIGGERS = [
     ("legal", re.compile(r"\b(lawyer|attorney|sue|lawsuit|legal action|solicitor|court)\b", re.I)),
     ("payment dispute", re.compile(r"\b(chargeback|dispute (?:the )?charge|charged twice|double charged|fraud(?:ulent)?)\b", re.I)),
-    ("asked for a person", re.compile(r"\b(speak|talk) to (?:a |an )?(?:human|person|manager|agent|someone)\b|\bhuman agent\b|\bmanager\b", re.I)),
+    ("asked for a person", re.compile(r"\b(speak|talk) to (?:a |an |the )?(?:real |live |actual )?(?:human|person|manager|agent|someone)\b|\bhuman agent\b|\bmanager\b", re.I)),
     ("safety", re.compile(r"\b(caught fire|burn(?:t|ed)|shock(?:ed)?|injur(?:y|ed)|unsafe)\b", re.I)),
 ]
 

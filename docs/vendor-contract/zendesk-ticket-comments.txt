@@ -1,0 +1,103 @@
+SOURCE: https://developer.zendesk.com/api-reference/ticketing/tickets/ticket_comments/
+SAVED: 2026-12-05 with curl, scripts and styles removed, tags stripped to text (no other change)
+
+Ticket Comments | Zendesk Developer Docs
+TicketingTickets
+Ticket Comments
+Copy page
+Ticket comments represent the conversation between requesters, collaborators, and agents. Comments can be public or private.
+For information on comments in requests as opposed to tickets, see Request comments.
+Creating ticket comments
+Ticket comments, including voice comments, are created with the Tickets API, not the Ticket Comments API described in this document. The Tickets Comments API has no endpoint to create comments.
+Ticket comments are created by including a comment object in the ticket object when creating or updating the ticket. Example:
+curl https://{subdomain}.zendesk.com/api/v2/tickets/{id} \ -d '{"ticket": {"comment": { "body": "The smoke is very colorful.", "author_id": 494820284 }}}' \ -H "Content-Type: application/json" \ -v -u {email_address}/token:{api_token} -X PUT
+To learn more, see Adding voice comments to tickets.
+Note: A ticket can contain up to 5000 comments in total, including both public and private comments. Once this limit is reached, any additional attempts to add comments results in a 422 error. The ticket can still be updated in other ways, provided that no new comments are added.
+See also the following reference documentation:
+Create Ticket
+Update Ticket
+JSON format
+Ticket Comments are represented as JSON objects with the following properties:
+ | | Name | Type | Read-only | Mandatory | Description
+ | attachments | array | true | false | Attachments, if any. See Attachment
+ | audit_id | integer | true | false | The id of the ticket audit record. See Show Audit
+ | author_id | integer | false | false | The id of the comment author. If null or omitted on create, defaults to the authenticated user. See Author id
+ | body | string | false | false | The comment string. See Bodies
+ | created_at | string | true | false | The time the comment was created
+ | html_body | string | false | false | The comment formatted as HTML. See Bodies
+ | id | integer | true | false | Automatically assigned when the comment is created
+ | metadata | object | true | false | System information (web client, IP address, etc.) and comment flags, if any. See Comment flags
+ | plain_body | string | true | false | The comment presented as plain text. See Bodies
+ | public | boolean | false | false | true if a public comment; false if an internal note. The initial value set on ticket creation persists for any additional comment unless you change it
+ | type | string | true | false | Comment or VoiceComment. The JSON object for adding voice comments to tickets is different. See Adding voice comments to tickets
+ | uploads | array | false | false | List of tokens received from uploading files for comment attachments. The files are attached by creating or updating tickets with the tokens. See Attaching files in Tickets
+ | via | object | false | false | Describes how the object was created. See the Via object reference
+Author id
+If you set the author_id, the user with the id is shown as the author of the comment. However, this user is not considered the updater of the ticket. The authenticated user making the API request is the updater. This has implications for business rules and views, such as the requester updated attribute and current user conditions.
+Bodies
+To submit a ticket comment, use only body or html_body in your inbound API call. plain_body is not supported. If you pass a plain_body parameter in an API to create a comment, it is stripped out.
+If you use body, multiple consecutive spaces are collapsed into a single space and multiple consecutive newline ("\n") characters are collapsed into a single newline. To preserve your spacing, use alternating space and non-breaking space characters (you must use the Unicode \u00a0 and not &nbsp;). To preserve your line breaks, enter an extra space after "\n". For example, to generate three empty lines, use "\n \n \n".
+If you use html_body (recommended for Agent Workspace), you can use standard HTML syntax for comment formatting, including <br> for line breaks.
+The comment body is presented as plain_body, body, or html_body. html_body is the least sanitized option; plain_body is the most sanitized. Text input in body defaults to plain_body if there's an error in sanitizing.
+For example, if you include HTML in the body, the HTML will be stripped out. Use html_body instead of body to include HTML. Example:
+"html_body": "<p>This comment uses <strong>html</strong> for formatting.</p>"
+Markdown formatting is supported in body but not in html_body. Markdown formatting in body renders only if the comment author is an agent. To format end user comments, use html_body and HTML. Example:
+"body": "This comment uses **Markdown** for formatting."
+You can include ticket placeholders in the body or html_body. Example:
+"body": "This comment uses the {{ticket.id}} placeholder."
+When the request is processed, the placeholder is replaced by a value if one is available. If the placeholder is not supported (example, {{fake}}), the placeholder is stripped out.
+Note: If you want to display double curly brackets in the comment, use html_body with HTML code tags (<code>{{fake}}</code>). You can also escape placeholders in body with double backslashes (\\{{fake}}). Though the placeholder won't appear in the response, it will appear in the ticket in Agent Workspace.
+Body size limits
+Ticket comment bodies are limited to 64kB. Any characters exceeding this limit are truncated. No error is reported.
+Comment flags
+Each comment can be flagged by Zendesk for several reasons. If the comment is flagged, the metadata property will have a flags array with any of the following values:
+ | | Value | Reason for flag
+ | 0 | Zendesk is unsure the comment should be trusted
+ | 2 | The comment author was not part of the conversation. Learn more
+ | 3 | The comment author was not signed in when the comment was submitted. Learn more
+ | 4 | The comment was automatically generated. Automatic email notifications have been suppressed. Learn more
+ | 5 | The attached file was rejected because it's too big
+ | 11 | This comment was submitted by the user on behalf of the author. Note: Flags are not added when admins comment on behalf of agents or end users, and when agents comment on behalf of end users. See Requesters and submitters
+ | 14 | This message might not have been sent by the user
+ | 16 | Requester's name has been truncated. Please edit the name or mark as spam
+ | 17 | This is a private comment created by an end user. Learn more
+ | 18 | Some email recipients were excluded from CCs due to the limit of CCs per email. View the original email for the full list. Learn more
+ | 20 | To protect your agents, we suspended the ability of the user in this Reply-to address to perform certain actions. Learn more
+ | 21 | We flagged this comment because the From and Reply-to in the messages don’t match. See Reply-to addresses
+ | 22 | User has yet to confirm ownership of the address used to deliver the email. Learn more
+A flags_options object will also be included with additional information about the flags.
+The flags and flags_options properties are omitted if there are no flags.
+Example
+metadata: { system: { ... }, flags: [2,5], "flags_options": { "2": { "trusted": false }, "5": { "message": { "file": "printer_manual.pdf", "account_limit": "20" }, "trusted": false } }, "trusted": false, "suspension_type_id": null}
+Example
+{ "attachments": [ { "content_type": "text/plain", "content_url": "https://company.zendesk.com/attachments/crash.log", "file_name": "crash.log", "id": 498483, "size": 2532, "thumbnails": [] } ], "author_id": 123123, "body": "Thanks for your help!", "created_at": "2009-07-20T22:55:29Z", "id": 1274, "metadata": { "system": { "client": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_12_6) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/61.0.3163.100 Safari/537.36", "ip_address": "1.1.1.1", "latitude": -37.000000000001, "location": "Melbourne, 07, Australia", "longitude": 144.0000000000002 }, "via": { "channel": "web", "source": { "from": {}, "rel": "web_widget", "to": {} } } }, "public": true, "type": "Comment"}
+List Comments
+GET /api/v2/tickets/{ticket_id}/comments
+Returns the comments added to the ticket.
+Each comment may include a content_url for an attachment or a recording_url for a voice comment that points to a file that may be hosted externally. For security reasons, take care not to inadvertently send Zendesk authentication credentials to third parties when attempting to access these files. See Working with url properties.
+Pagination
+Cursor pagination (recommended)
+Offset pagination
+See Pagination.
+Returns a maximum of 100 records per page.
+Sorting
+By default, comments are sorted by creation date in ascending order.
+When using cursor pagination, use the following parameter to change the sort order:
+ | | Name | Type | Required | Comments
+ | sort | string | no | Possible values are "created_at" (ascending order) or "-created_at" (descending order)
+When using offset pagination, use the following parameters to change the sort order:
+ | | Name | Type | Required | Comments
+ | sort_order | string | no | One of asc, desc. Defaults to asc
+Allowed For
+Agents
+OAuth2 scopes
+If using OAuth, requires one of the following OAuth scopes:
+tickets:read
+Parameters
+ | | Name | Type | In | Required | Description
+ | include | string | Query | false | Accepts "users". Use this parameter to list email CCs by side-loading users. Example: ?include=users. Note: If the comment source is email, a deleted user will be represented as the CCd email address. If the comment source is anything else, a deleted user will be represented as the user name.
+ | include_inline_images | boolean | Query | false | Default is false. When true, inline images are also listed as attachments in the response
+ | page | object | Query | false | Cursor-based pagination parameters (JSON:API style). Supports nested parameters: - page[size] - Number of records per page (default varies by endpoint, typically 100) - page[after] - Cursor token to fetch records after this position - page[before] - Cursor token to fetch records before this position Example: ?page[size]=50&page[after]=eyJvIjoiaWQiLCJ2IjoiYVFFPSJ9
+ | per_page | integer | Query | false | Number of records to return per page. Note: Default and maximum values vary by endpoint. Check endpoint-specific documentation for limits.
+ | sort | string | Query | false | Cursor pagination sort value. Use created_at for ascending order or -created_at for descending order. Allowed values are "created_at", or "-created_at".
+ | sort_order | string | Query | false | Sort order. Defaults to "asc". Allowed values are "asc", or "desc".

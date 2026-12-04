@@ -1214,6 +1214,58 @@ MUTANTS = [
      'xAI Imagine: a timed-out wait forgets the request id, so the job cannot be fetched later'),
     ('agent/xai_http.py', 'and value == value and abs', 'and abs',
      'xAI: a NaN is accepted as a number'),
+    ('agent/zendesk.py', 'return hmac.compare_digest(sig.encode("utf-8"), sign(secret, ts, body).encode("ascii"))', 'return True',
+     'Zendesk: a forged webhook is accepted'),
+    ('agent/zendesk.py', 'hmac.new(secret.encode("utf-8"), timestamp.encode("utf-8") + body, hashlib.sha256)', 'hmac.new(secret.encode("utf-8"), body, hashlib.sha256)',
+     'Zendesk: a genuine webhook is refused because the timestamp is left out of the signed text'),
+    ('agent/zendesk.py', 'if age is None or age > MAX_SIGNATURE_AGE or age < -MAX_SIGNATURE_AGE:', 'if age is None:',
+     'Zendesk: a captured webhook is replayed days later'),
+    ('agent/zendesk.py', 'if age is None or age > MAX_SIGNATURE_AGE or age < -MAX_SIGNATURE_AGE:', 'if age is None or age > MAX_SIGNATURE_AGE:',
+     'Zendesk: a webhook stamped in the future is accepted'),
+    ('agent/zendesk.py', 'return "Basic " + base64.b64encode(f"{email}/token:{token}".encode("utf-8")).decode("ascii")', 'return "Basic " + base64.b64encode(f"{email}:{token}".encode("utf-8")).decode("ascii")',
+     'Zendesk: an API token is sent without the /token suffix and every call is refused'),
+    ('agent/zendesk.py', 'RETRY_STATUSES = (429, 503)', 'RETRY_STATUSES = (429,)',
+     'Zendesk: a 503 from Zendesk is treated as a final refusal'),
+    ('agent/zendesk.py', 'self._sleep(min(self._retry_after(r), MAX_RETRY_WAIT))', 'self._sleep(self._retry_after(r))',
+     'Zendesk: a huge Retry-After stalls the whole lane'),
+    ('agent/zendesk.py', '            if attempt > 1 and recheck is not None and recheck():', '            if False:',
+     'Zendesk: an update whose answer was lost is repeated and the customer gets two notes'),
+    ('agent/zendesk.py', '"safe_update": True, "updated_stamp": updated_stamp', '"updated_stamp": updated_stamp',
+     'Zendesk: an answer to an old comment overwrites a ticket the customer just changed'),
+    ('agent/zendesk.py', '"comment": {"body": body, "public": public}', '"comment": {"body": body}',
+     'Zendesk: a draft meant as a private note goes out as a public reply because the visibility is not sent'),
+    ('agent/zendesk.py', 'if marker in (ticket.get("tags") or []):', 'if False:',
+     'Zendesk: a second delivery for an answered comment answers it again'),
+    ('agent/zendesk.py', 'if last.get("author_id") != ticket.get("requester_id") or not last.get("public", True):', 'if False:',
+     'Zendesk: the lane answers its own note and loops, or answers an internal note'),
+    ('agent/zendesk.py', 'if ticket.get("status") in ("solved", "closed"):', 'if False:',
+     'Zendesk: a solved ticket gets a new reply'),
+    ('agent/zendesk.py', 'elif self._cfg.mode == "auto" and res.intent in self._cfg.auto_intents and not res.guard_violations:', 'elif self._cfg.mode == "auto":',
+     'Zendesk: an intent nobody allowed is answered to the customer without a person'),
+    ('agent/zendesk.py', 'elif self._cfg.mode == "auto" and res.intent in self._cfg.auto_intents and not res.guard_violations:', 'elif True and res.intent in self._cfg.auto_intents and not res.guard_violations:',
+     'Zendesk: draft mode posts a public reply'),
+    ('agent/zendesk.py', 'if not self.ledger.allows(self.ledger.cost(chars_in, max_tokens * 4)):', 'if False:',
+     "Zendesk: the model is called after the day's spend cap is reached"),
+    ('agent/zendesk.py', 'return self.spent() + worst_case_usd <= self.cap_usd', 'return self.spent() <= self.cap_usd',
+     'Zendesk: a call that would carry the day past the cap is allowed'),
+    ('agent/zendesk.py', 'self.ledger.add(self.ledger.cost(chars_in, len(text)))', 'pass',
+     'Zendesk: spend is never counted, so the cap never binds'),
+    ('agent/zendesk.py', 'paused = self._ledger.refusals > refused_before', 'paused = False',
+     'Zendesk: a cap pause is reported as an ordinary escalation and nobody learns the cap was hit'),
+    ('agent/zendesk.py', 'if sig in self._seen:', 'if False:',
+     'Zendesk: a delivery repeated by Zendesk is handled twice in one process'),
+    ('agent/zendesk.py', 'params = {"page[size]": "100", "page[after]": data["meta"]["after_cursor"]}', 'return out, None',
+     'Zendesk: only the first page of comments is read, so an old comment is answered'),
+    ('agent/zendesk.py', 'if not data.get("meta", {}).get("has_more"):', 'if True:',
+     'Zendesk: a ticket with one page of comments is read as having none after it'),
+    ('agent/zendesk.py', 'for _ in range(self._cfg.max_conflict_retries + 1):', 'for _ in range(1):',
+     'Zendesk: a customer comment that arrives mid-turn leaves the ticket unanswered'),
+    ('agent/zendesk.py', 'if r is not None and r.status_code < 600:', 'if False:',
+     'Zendesk: a 401 or 404 is retried until the lane gives up and the real status is lost'),
+    ('agent/zendesk.py', 'if not email:', 'if False:',
+     'Zendesk: a ticket with no requester email is answered for the wrong customer'),
+    ('agent/escalation.py', '(?:real |live |actual )?', '',
+     'a customer who asks for "a real human" is answered by the bot (found by the Zendesk graded set)'),
 ]
 
 
@@ -1233,6 +1285,8 @@ WHATSAPP_PREFIX = "WhatsApp: "
 WHATSAPP_TESTS = ["tests/test_whatsapp_lane.py"]
 NOTION_PREFIX = "Notion: "
 NOTION_TESTS = ["tests/test_notion_log.py"]
+ZENDESK_PREFIX = "Zendesk: "
+ZENDESK_TESTS = ["tests/test_zendesk_lane.py"]
 GCAL_PREFIX = "GCal: "
 GCAL_TESTS = ["tests/test_gcal_booking.py"]
 # The xAI mutants ("xAI: " for the chat client and the shared layer, "xAI Imagine: " for the image and video client) run their three files first.
@@ -1240,7 +1294,7 @@ XAI_PREFIX = "xAI"
 XAI_TESTS = ["tests/test_xai_llm.py", "tests/test_xai_chat_path.py", "tests/test_xai_imagine.py"]
 XAI_IMAGINE_PREFIX = "xAI Imagine: "  # the image and video client has its own file, which is where its mutants go red first
 XAI_IMAGINE_TESTS = ["tests/test_xai_imagine.py"]
-TARGETED = {XAI_IMAGINE_PREFIX: XAI_IMAGINE_TESTS, XAI_PREFIX: XAI_TESTS, GCAL_PREFIX: GCAL_TESTS, CLAUDE_PREFIX: CLAUDE_TESTS, WATSONX_PREFIX: WATSONX_TESTS, DISCORD_PREFIX: DISCORD_TESTS, WHATSAPP_PREFIX: WHATSAPP_TESTS, NOTION_PREFIX: NOTION_TESTS}
+TARGETED = {XAI_IMAGINE_PREFIX: XAI_IMAGINE_TESTS, XAI_PREFIX: XAI_TESTS, GCAL_PREFIX: GCAL_TESTS, CLAUDE_PREFIX: CLAUDE_TESTS, WATSONX_PREFIX: WATSONX_TESTS, DISCORD_PREFIX: DISCORD_TESTS, WHATSAPP_PREFIX: WHATSAPP_TESTS, NOTION_PREFIX: NOTION_TESTS, ZENDESK_PREFIX: ZENDESK_TESTS}
 
 
 def targeted_files(consequence: str) -> list[str] | None:

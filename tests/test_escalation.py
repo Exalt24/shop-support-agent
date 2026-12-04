@@ -11,6 +11,8 @@ from conftest import FakeShop, NoLLM, ScriptedLLM, TRIAGE_ORDER, order
     ("This is a chargeback waiting to happen", "payment dispute"),
     ("I was charged twice for order 1019", "payment dispute"),
     ("Let me speak to a manager please", "asked for a person"),
+    ("I want to talk to a real human please.", "asked for a person"),
+    ("Can I speak to an actual person?", "asked for a person"),
     ("The battery caught fire", "safety"),
 ])
 def test_hard_triggers(message, reason):

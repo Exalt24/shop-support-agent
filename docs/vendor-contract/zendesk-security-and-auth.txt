@@ -1,0 +1,59 @@
+SOURCE: https://developer.zendesk.com/api-reference/introduction/security-and-auth/
+SAVED: 2026-12-05 with curl, scripts and styles removed, tags stripped to text (no other change)
+
+Security and authentication | Zendesk Developer Docs
+Introduction
+Security and authentication
+Copy page
+You must be a verified user to make API requests. Zendesk supports using OAuth access tokens to authenticate API requests.
+Note: If you're an existing Zendesk customer and are currently using basic authentication or API tokens, you will have to migrate to OAuth access tokens for improved security and compatibility with future requirements.
+If you plan on distributing an app, integration, or bot to multiple Zendesk customers, you must use global OAuth tokens to authenticate Zendesk API requests. See Global OAuth tokens for details.
+The Zendesk Developer Terms prohibits you from sharing your API credentials with third parties.
+Client-side CORS requests are supported if the request is authenticated with an OAuth access token. The requests are not supported if the request uses a Zendesk API token. For more information and a tutorial, see Making cross-origin, browser-side API requests.
+Topics covered in this section:
+OAuth access token
+Global OAuth access token
+API token
+SSL requirements
+End user authentication
+For more information, see Differences between API tokens and OAuth access tokens.
+OAuth access token
+The Zendesk API supports OAuth authorization flows. For more information, see Using OAuth authentication with your application.
+An OAuth token gives access to a single Zendesk instance (the one with the OAuth client used to create the token).
+OAuth access tokens also permit client-side API requests. See Making cross-origin, browser-side API requests in the Zendesk API guide.
+In your requests, specify the access token in an Authorization header as follows:
+Authorization: Bearer {access_token}
+Example:
+Authorization: Bearer gErypPlm4dOVgGRvA1ZzMH5MQ3nLo8bo
+If you use curl to test different endpoints, you can use the following format:
+curl https://obscura.zendesk.com/api/v2/users.json \ -H "Authorization: Bearer gErypPlm4dOVgGRvA1ZzMH5MQ3nLo8bo"
+Access tokens can be up to 184 characters long.
+Global OAuth access token
+If you plan on making an app, integration, or bot available to multiple Zendesk customers, you must use global OAuth access tokens to authenticate Zendesk API requests. You may not use regular API tokens or OAuth tokens because the Zendesk Developer Terms prohibits Zendesk customers from sharing their API credentials with you. For more information, see Set up a global OAuth client.
+The requirement to use global OAuth tokens doesn't apply if you're developing applications or integrations for internal use.
+API token (deprecated)
+API tokens are different from OAuth tokens, which are detailed in the previous section. API tokens are auto-generated passwords in the Zendesk Admin Center.
+Warning: As passwords, API tokens can be used to impersonate anyone in the account, including admins. Make sure to keep them secure. Delete any unused tokens. Delete a token at once if you suspect it's been compromised and create another one if necessary. For a more secure alternative, use OAuth access tokens as described above.
+API tokens are managed in the Admin Center interface at Apps and integrations > APIs > Zendesk API. The page lets you view, add, or delete tokens. More than one token can be active at the same time. Deleting a token deactivates it permanently.
+You can have up to 256 tokens. If you're at the limit, you must delete an existing token to add a new one. Accounts that currently have more than 256 tokens have a limit of 2048 tokens.
+Basic authentication is used for API tokens. The credentials must be sent with the request in an Authorization header.
+Use the following format for the credentials:
+{email_address}/token:{api_token}
+Example:
+jdoe@example.com/token:6wiIBWbGkBMo1mRDMuVwkw1EPsNkeUj95PIz2akv
+After base64-encoding the resulting string, add it to the Authorization header as follows:
+Authorization: Basic amRvZUBleGFtcGxlLmNvbS90b2tlbjo2d2lJQldiR2tCTW8xbVJETXVWd2t3MUVQc05rZVVqOTVQSXoyYWt2
+If you use curl to test different endpoints, you can use the following format:
+curl https://obscura.zendesk.com/api/v2/users.json \ -u [email protected]/token:6wiIBWbGkBMo1mRDMuVwkw1EPsNkeUj95PIz2akv
+If authenticating over HTTP, url-encode the slash character in {email_address}/token as %2F.
+SSL requirements
+The Zendesk v2 API is an SSL-only API, regardless of how your account is configured.
+All connections to the Zendesk API must support the TLS 1.2 protocol. Support for TLS 1.0 and 1.1 was removed in June 2018.
+Connections to the API must also support the SNI extension to TLS.
+If you connect to Zendesk through a client library, make sure it supports both TLS 1.2 and SNI.
+End user authentication
+End users can interact with the Zendesk API in two ways: anonymously or authenticated (with email and password).
+In open instances where users can access the help center without signing in, end users do not require authentication for any API endpoint that lists anonymous permissions. An example is the List Articles endpoint.
+In a closed Zendesk instance where end users must sign in to view your help center, end users can make authenticated requests to certain API endpoints, such as api/v2/requests, using their email and password if password access for end users is enabled. This allows end users to securely create, view, or update their own requests through the API. For more information on closed Zendesk instances, see Options for end-user access in Zendesk help.
+A setting in Admin Center lets you explicitly enable or disable password access for end users in closed instances. See Turning on and off API access.
+ 

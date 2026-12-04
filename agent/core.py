@@ -30,6 +30,7 @@ TRIAGE_SYSTEM = """You triage customer messages for an online store. Reply with 
  "lead": {"name": "<the customer's name as they wrote it, or null>", "email": "<as written, or null>", "phone": "<as written, or null>",
           "company": "<only if they named it, or null>"},
  "angry": true|false, "legal_threat": true|false, "chargeback": true|false, "wants_human": true|false}
+The order number may be written without the word "order" or a "#", for example "the headphones from 1018": that number is the order number.
 Use null when a value is not in the message. Copy lead values exactly as the customer wrote them and never make one up.
 Do not answer the customer."""
 
