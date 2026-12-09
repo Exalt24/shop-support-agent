@@ -59,7 +59,7 @@ It works for a sales site as well as a shop. The agent sorts each enquiry and ro
 
 - **Widget.** One script tag (`data-site`) and vanilla JavaScript in a Shadow DOM, served by `serve.py` for several websites. Each site is a tenant with its own theme, origins, routing table and Zoho settings. Guards (per-origin CORS, signed conversation ids, rate limits, text-only rendering) and the Chromium tests at 1280 and 360 pixels are in [docs/chat-widget.md](docs/chat-widget.md)
 - **MCP server.** Five tools over the lead desk and the Zoho client, on the official `mcp` SDK over stdio. Strict schemas, credentials from the environment only, every write takes `confirm` and an idempotency key. [docs/zoho-mcp.md](docs/zoho-mcp.md)
-- **Zia Agents client.** A small client with a fake, built from the saved pages. Nothing else is guessed.
+- **Zia Agents client.** A small client and stand-in, built from the saved pages. Nothing else is guessed.
 
 ```
 ./.venv/Scripts/python.exe -m pytest tests/test_widget_browser.py tests/test_mcp_stdio.py -q   # Chromium and a child process
