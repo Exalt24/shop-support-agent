@@ -1,6 +1,6 @@
 httpx>=0.28.1
 fastapi>=0.165.0
-uvicorn>=0.54.0
+uvicorn>=0.55.0
 pytest>=9.2.0
 psycopg[binary,pool]>=3.3.9
 bcrypt>=5.0.0
