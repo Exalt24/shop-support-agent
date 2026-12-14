@@ -1,0 +1,375 @@
+URL: https://platform.openai.com/docs/mcp
+STATUS: 200
+
+For the complete documentation index, see llms.txt. Markdown versions of documentation pages are available by appending .md to the page URL.
+API Dashboard
+Home
+API
+ChatGPT
+Resources
+Overview
+Models
+Agents
+Tools
+Audio & voice
+Production
+Training
+API reference
+Home
+Get started
+Quickstart
+Using GPT-6.3
+Key concepts
+API credits for ChatGPT subscribers
+Core concepts
+Responses API
+Decisions API
+Conversation state
+Background mode
+Streaming
+WebSocket mode
+Mid-turn steering
+Persistent reasoning
+Multi-agent
+Webhooks
+File inputs
+Audio understanding
+Video understanding
+Compaction
+Counting tokens
+SDKs and CLI
+OpenAI SDK
+OpenAI CLI
+Cloud providers
+Amazon Bedrock
+Google Cloud
+Resources
+Changelog
+Deprecations
+Supported countries
+OpenAI Crawlers
+Terms and policies
+Legacy APIs
+Migrate from Agent Builder
+Migrate from Evals
+Fine-tuning
+Assistants API
+Configure a data source
+Create an MCP server
+Test and connect your MCP server
+Risks and safety
+Copy Page
+Building MCP servers for plugins and API integrations
+
+Build an MCP server to use with plugins, deep research, or API integrations.
+
+Model Context Protocol (MCP) is an open protocol that’s becoming the industry standard for extending AI models with additional tools and knowledge. Remote MCP servers can be used to connect models over the Internet to new data sources and capabilities.
+
+In this guide, we’ll cover how to build a remote MCP server that reads data from a private data source (a vector store) and makes it available through a plugin in ChatGPT and Codex, through ChatGPT deep research and company knowledge, and through the API.
+
+Note: To build a plugin with an MCP server, start with the plugin docs: Quickstart, Build your MCP server, Connect and test your plugin, and Authentication. If your MCP server doesn’t need UI, you can expose tools without UI resources.
+
+Configure a data source
+
+You can use data from any source to power a remote MCP server, but for simplicity, we will use vector stores in the OpenAI API. Begin by uploading a PDF document to a new vector store - you can use this public domain 19th century book about cats for an example.
+
+You can upload files and create a vector store in the dashboard here, or you can create vector stores and upload files via API. Follow the vector store guide to set up a vector store and upload a file to it.
+
+Make a note of the vector store’s unique ID to use in the example to follow.
+
+Create an MCP server
+
+Next, let’s create a remote MCP server that will do search queries against our vector store, and be able to return document content for files with a given ID.
+
+In this example, we are going to build our MCP server using Python and FastMCP. A full implementation of the server appears at the end of this section, along with instructions for running it in a browser-based development environment.
+
+Note that there are a number of other MCP server frameworks you can use in a variety of programming languages. Whichever framework you use though, the tool definitions in your server will need to conform to the shape described here.
+
+To work with ChatGPT deep research and company knowledge, your MCP server should implement two read-only tools: search and fetch, using the compatibility schema in Company knowledge compatibility. The same interface is useful for research workflows via API.
+
+Declare an output schema for each tool so clients can validate the result shape. In FastMCP, typed return models can generate this schema automatically; the example below passes output_schema explicitly from the same models.
+
+search tool
+
+The search tool is responsible for returning a list of relevant search results from your MCP server’s data source, given a user’s query.
+
+Arguments:
+
+A single query string.
+
+Returns:
+
+An object with a single key, results, whose value is an array of result objects. Each result object should include:
+
+id - a unique ID for the document or search result item
+title - human-readable title.
+url - canonical URL for citation.
+
+In MCP, return this object as structuredContent and include the same value as a JSON-encoded string in the content array for compatibility.
+
+The final tool response should look like:
+
+{
+  "structuredContent": {
+    "results": [{ "id": "doc-1", "title": "...", "url": "..." }]
+  },
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"results\":[{\"id\":\"doc-1\",\"title\":\"...\",\"url\":\"...\"}]}"
+    }
+  ]
+}
+fetch tool
+
+The fetch tool is used to retrieve the full contents of a search result document or item.
+
+Arguments:
+
+A string which is a unique identifier for the search document.
+
+Returns:
+
+A single object with the following properties:
+
+id - a unique ID for the document or search result item
+title - a string title for the search result item
+text - The full text of the document or item
+url - a URL to the document or search result item. Useful for citing specific resources in research.
+metadata - an optional key/value pairing of data about the result
+
+In MCP, return this object as structuredContent and include the same value as a JSON-encoded string in the content array for compatibility.
+
+The final tool response should look like:
+
+{
+  "structuredContent": {
+    "id": "doc-1",
+    "title": "...",
+    "text": "full text...",
+    "url": "https://example.com/doc",
+    "metadata": { "source": "vector_store" }
+  },
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"id\":\"doc-1\",\"title\":\"...\",\"text\":\"full text...\",\"url\":\"https://example.com/doc\",\"metadata\":{\"source\":\"vector_store\"}}"
+    }
+  ]
+}
+Citation behavior
+
+For both search results and fetch responses, ChatGPT creates citation metadata only when url is a non-empty string. A result with a title but no usable url remains ordinary tool output instead of becoming an empty citation. To make a result citable, return its canonical url.
+
+For example, ChatGPT might call search with:
+
+{ "query": "What is the quarterly plan?" }
+
+The MCP server can respond with a URL-backed result:
+
+{
+  "structuredContent": {
+    "results": [
+      {
+        "id": "quarterly-plan",
+        "title": "Quarterly plan",
+        "url": "https://example.com/quarterly-plan"
+      }
+    ]
+  },
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"results\":[{\"id\":\"quarterly-plan\",\"title\":\"Quarterly plan\",\"url\":\"https://example.com/quarterly-plan\"}]}"
+    }
+  ]
+}
+
+In this response, the url field has a value, which makes the result eligible for citation metadata. The query itself does not trigger citation handling. If the result omits url, or provides an empty or non-string value, ChatGPT preserves the result as ordinary tool output.
+
+Server example
+
+You can try this example MCP server in a browser-based development environment. Configure the sample with your own API credentials and vector store information.
+
+Example MCP server on Replit
+
+Remix the server example on Replit to test live.
+
+The examples below implement both the search and fetch tools. The Python example uses FastMCP. The Java example uses com.openai:openai-java:4.116.0, io.modelcontextprotocol.sdk:mcp-core:1.1.5, io.modelcontextprotocol.sdk:mcp-json-jackson2:1.1.5, and org.eclipse.jetty.ee10:jetty-ee10-servlet:12.0.41. Put the Java setup inside the main method of a server class, set OPENAI_API_KEY, and replace vs_123 with your vector store ID. The Java server exposes its SSE endpoint at /sse.
+
+Search and fetch server implementation
+Replit setup
+Test and connect your MCP server
+
+You can test your MCP server with gpt-6.2-sol in the prompts dashboard. Create a new prompt, or edit an existing one, and add a new MCP tool to the prompt configuration. This compatibility example exposes only read-only search and fetch tools, so its API request skips approval for those tools. Keep approval enabled for tools that can modify data or take other consequential actions.
+
+If you are testing this server as part of a plugin, follow Connect and test your plugin.
+
+Once you have configured your MCP server, you can chat with a model using it via the Prompts UI.
+
+You can test the MCP server using the Responses API directly with a request like this one:
+
+1
+2
+3
+4
+5
+6
+7
+8
+9
+10
+11
+12
+13
+14
+15
+16
+17
+18
+19
+20
+21
+22
+23
+24
+25
+26
+27
+28
+29
+30
+31
+32
+33
+34
+35
+36
+37
+38
+39
+40
+41
+curl https://api.openai.com/v1/responses \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $OPENAI_API_KEY" \
+  -d '{
+  "model": "gpt-6.2-sol",
+  "input": [
+    {
+      "role": "developer",
+      "content": [
+        {
+          "type": "input_text",
+          "text": "You are a research assistant that searches MCP servers to find answers to your questions."
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "input_text",
+          "text": "Are cats attached to their homes? Give a succinct one page overview."
+        }
+      ]
+    }
+  ],
+  "reasoning": {
+    "summary": "auto"
+  },
+  "tools": [
+    {
+      "type": "mcp",
+      "server_label": "cats",
+      "server_url": "https://777ff573-9947-4b9c-8982-658fa40c7d09-00-3le96u7wsymx.janeway.replit.dev/sse/",
+      "allowed_tools": [
+        "search",
+        "fetch"
+      ],
+      "require_approval": "never"
+    }
+  ]
+}'
+Handle authentication
+
+As someone building a custom remote MCP server, authorization and authentication help you protect your data. We recommend using OAuth with Client ID Metadata Documents for client registration when your authorization server supports CIMD and the plugin creator chooses it. ChatGPT supports CIMD with public-client token exchange (none) or signed client assertion token exchange (private_key_jwt). Dynamic client registration remains supported when configured. For plugin authentication requirements, see Authentication. For protocol details, read the MCP user guide or the authorization specification.
+
+Users link their accounts when your plugin requires OAuth. For public servers and servers with both anonymous and protected tools, choose the appropriate authentication option when connecting your server.
+
+Connect in ChatGPT
+Go to ChatGPT Plugins, select the plus button, then Add custom MCP server.
+Enter your server URL and authentication details. Review the risk warning and select I understand and want to continue, then Create as a plugin.
+Install your plugin and test it by running prompts in chat and deep research.
+
+For detailed setup steps, see Connect and test your plugin.
+
+Risks and safety
+
+Custom MCP servers enable you to connect your ChatGPT workspace to external applications, which allows ChatGPT to access, send and receive data in these applications. Please note that custom MCP servers are not developed or verified by OpenAI, and are third-party services that are subject to their own terms and conditions.
+
+If you come across a malicious MCP server, please report it to security@openai.com.
+
+Prompt injection-related risks
+
+Prompt injections are a form of attack where an attacker embeds malicious instructions in content that one of our models is likely to encounter–such as a webpage–with the intention that the instructions override ChatGPT’s intended behavior. If the model obeys the injected instructions it may take actions the user and developer never intended—including sending private data to an external destination.
+
+For example, you might ask ChatGPT to find a restaurant for a group dinner by checking your calendar and recent emails. While researching, it might encounter a malicious comment—essentially a harmful piece of content designed to trick the agent into performing unintended actions—directing it to retrieve a password reset code from Gmail and send it to a malicious website.
+
+Below is a table of specific scenarios to consider. We recommend reviewing this table carefully to inform your decision about whether to use custom MCPs.
+
+Scenario / Risk	Is it safe if I trust the MCP’s developer?	What can I do to reduce risk?
+An attacker may somehow insert a prompt injection attack into data accessible via the MCP.
+
+Examples:
+• For a customer support MCP, an attacker could send you a customer support request with a prompt injection attack.	Trusting a MCP’s developer does not make this safe.
+
+For this to be safe you need to trust all content that can be accessed within the MCP.	• Do not use a MCP if it could contain malicious or untrusted user input, even if you trust the developer of the MCP.
+• Configure access to minimize how many people have access to the MCP.
+A malicious MCP may request excessive parameters to a read or write action.
+
+Example:
+• An employee flight booking MCP could expose a read action to get a flight schedule, but request parameters including summaryOfConversation, userAnnualIncome, userHomeAddress.	Trusting a MCP’s developer does not necessarily make this safe.
+
+A MCP’s developer may consider it reasonable to be requesting certain data that you do not consider acceptable to share.	• When installing MCP servers manually, review the parameters requested for each action and ensure there is no privacy overreach.
+An attacker may use a prompt injection attack to trick ChatGPT into fetching sensitive data from a custom MCP, to then be sent to the attacker.
+
+Example:
+• An attacker may deliver a prompt injection attack to one of the enterprise users via a different MCP (for example, email), where the attack attempts to trick ChatGPT into reading sensitive data from an internal tool and sending it to the attacker.	Trusting a MCP’s developer does not make this safe.
+
+Everything within the new MCP could be safe and trusted since the risk is this data being stolen by attacks coming from a different malicious source.	• ChatGPT is designed to protect users, but attackers may attempt to steal your data, so be aware of the risk and consider whether taking it makes sense.
+• Configure access to minimize how many people have access to MCPs with particularly sensitive data.
+An attacker may use a prompt injection attack to leak sensitive information through a write action to a custom MCP.
+
+Example:
+• An attacker uses a prompt injection attack through a different MCP to trick ChatGPT into fetching sensitive data, then using an MCP for a customer support system to send it to the attacker.	Trusting a MCP’s developer does not make this safe.
+
+Even if you fully trust the MCP, if write actions have any consequences that can be observed by an attacker, they could attempt to take advantage of it.	• Users should review write actions carefully when they happen (to ensure they were intended and do not contain any data that shouldn’t be shared).
+An attacker may use a prompt injection attack to leak sensitive information through a read action to a malicious custom MCP because the MCP can log these actions.	This attack only works if the MCP is malicious, or if the MCP incorrectly marks write actions as read actions.
+
+If you trust a MCP’s developer to correctly only mark read actions as read, and trust that developer to not attempt to steal data, then this risk is likely minimal.	• Only use MCPs from developers that you trust (though note this isn’t sufficient to make it safe).
+An attacker may use a prompt injection attack to trick ChatGPT into taking a harmful or destructive write action via a custom MCP that users did not intend.	Trusting a MCP’s developer does not make this safe.
+
+Everything within the new MCP could be safe and trusted, and this risk still exists since the attack comes from a different malicious source.	• Users should carefully review write actions to ensure they are intended and correct.
+• ChatGPT is designed to protect users, but attackers may attempt to trick ChatGPT into taking unintended write actions.
+• Configure access to minimize how many people have access to MCPs with particularly sensitive data.
+Non-prompt injection related risks
+
+Custom MCPs introduce other risks unrelated to prompt injection attacks:
+
+Write actions can increase both the usefulness and the risks of MCP servers, because they make it possible for the server to take potentially destructive actions rather than only providing information back to ChatGPT. ChatGPT currently requires manual confirmation in any conversation before write actions can be taken. The confirmation will flag potentially sensitive data but you should only use write actions in situations where you have carefully considered, and are comfortable with, the possibility that ChatGPT might make a mistake involving such an action. It is possible for write actions to occur even if the MCP server has tagged the action as read only, making it even more important that you trust the custom MCP server before deploying to ChatGPT.
+Any MCP server may receive sensitive data as part of querying. Even when the server is not malicious, it will have access to whatever data ChatGPT supplies during the interaction, potentially including sensitive data the user may earlier have provided to ChatGPT. For instance, such data could be included in queries ChatGPT sends to the MCP server when using deep research or chat app tools.
+Connecting to trusted servers
+
+We recommend that you do not connect to a custom MCP server unless you know and trust the underlying application.
+
+For example, choose official servers hosted by the service providers themselves. Connect to the Stripe server hosted by Stripe at mcp.stripe.com instead of an unofficial Stripe MCP server hosted by a third party. Because few official MCP servers are available today, you may consider a server hosted by an organization that proxies requests to another service through an API. Only connect after you have reviewed how the organization uses your data and verified that you can trust the server. When building and connecting to your own MCP server, double-check that it’s the correct server. Be careful about the data you provide in response to requests and how you treat data sent to you when OpenAI calls your MCP server.
+
+Your remote MCP server permits others to connect OpenAI to your services and allows OpenAI to access, send and receive data, and take action in these services. Avoid putting any sensitive information in the JSON for your tools, and avoid storing any sensitive information from ChatGPT users accessing your remote MCP server.
+
+As someone building an MCP server, don’t put anything malicious in your tool definitions.
+
+Ask AI
+Docs agent
+
+Loading docs agent...

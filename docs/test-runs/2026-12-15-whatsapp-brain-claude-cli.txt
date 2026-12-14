@@ -1,0 +1,23 @@
+A real `claude -p` run (Claude Code 2.1.346, signed in) against the stdio server, 2026-12-15.
+Registered in a scratch project with:
+  claude mcp add --scope project whatsapp-brain -e WABRAIN_READER_DSN=... -e WABRAIN_SCHEMA=clidemo -e WABRAIN_OWNER_IDS=639000000001@c.us \
+    -e WABRAIN_OWNER_ALIASES=Marco -e PYTHONPATH=whatsapp-brain -- python -m wabrain.mcp_server stdio
+Run with:
+  claude -p "Use the whatsapp-brain MCP tools to answer: who is waiting for a response from me, and was the data current? Quote the sender and time
+    of each message you rely on." --mcp-config .mcp.json --strict-mcp-config --allowedTools mcp__whatsapp-brain__who_is_waiting_on_me,... \
+    --output-format stream-json --verbose --max-turns 6
+Data: schema clidemo, seeded by the receiver code: 3 approved-group messages stored, 1 unapproved dropped. Invented people only.
+Trimmed from the raw stream: session start lines (they hold local paths and account details) are left out; every tool call and its raw result is kept.
+
+TOOL CALL: ToolSearch {"query": "select:mcp__whatsapp-brain__who_is_waiting_on_me,mcp__whatsapp-brain__needs_attention"}
+TOOL CALL: mcp__whatsapp-brain__who_is_waiting_on_me {}
+TOOL RESULT (raw): {"freshness":{"stale":false,"stale_reasons":[],"session_status":"WORKING","session_status_since":"2026-12-15 03:48 Asia/Manila","last_message_at":"2026-12-15 03:19 Asia/Manila","last_message_at_utc":"2026-12-14T19:19:28+00:00","last_event_at":"2026-12-15 03:49 Asia/Manila","open_gap_since":null,"checked_at":"2026-12-15 03:49 Asia/Manila","timezone":"Asia/Manila"},"window_days":14,"owner_ids_used":["639000000001@c.us"],"owner_aliases_used":["Marco"],"people":[{"person":"Maya Santos","waiting_count":1,"messages":[{"id":"false_120363000000000001@g.us_C0_639000000002@c.us","chat":"Ops Crew","sender":"Maya Santos","sender_id":"639000000002@c.us","from_me":false,"sent_at_local":"2026-12-15 02:19 Asia/Manila","sent_at_utc":"2026-12-14T18:19:28+00:00","text":"Marco, can you confirm the Harbour Street roof quote today?"}]}],"waiting_message_count":1}
+
+FINAL ANSWER FROM CLAUDE:
+The lookup is finished and nothing else is pending on my side.
+
+**Maya Santos** is the only person waiting on you. She wrote in "Ops Crew" at 2026-12-15 02:19 Asia/Manila: "Marco, can you confirm the Harbour Street roof quote today?" The WhatsApp data was current: it wasn't flagged stale, the session was WORKING, and the newest message was from 03:19 Manila time.
+
+[the last paragraph, about not sending a reply without a go ahead, is left out here: it comes from the session's own settings, not from the server]
+
+turns: 6, is_error: False

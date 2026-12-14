@@ -1,0 +1,133 @@
+whatsapp-brain demo run, 2026-12-14 (UTC), schema demo_fa48b8d1
+Stand-in WAHA (WEBJS shapes from docs/vendor-contract/waha-*.txt) -> receiver -> PostgreSQL 17 -> MCP server (HTTP bearer and stdio).
+Approved chats: Ops Crew, Design Team. Not approved: Family Chat. People and projects are invented.
+
+--- step 1: three messages from two approved groups and one from the unapproved Family Chat ---
+
+==============================================================================
+STEP 1 ANSWERS: session WORKING, no gap
+==============================================================================
+
+> what_did_i_miss {"since": "12h"}
+DATA CURRENT. Session WORKING. Last stored message: 2026-12-15 00:49 Asia/Manila. Checked 2026-12-15 01:19 Asia/Manila.
+[2026-12-14 23:50 Asia/Manila | Ops Crew | Maya Santos] Marco, can you confirm the Harbour Street roof quote today?
+[2026-12-15 00:19 Asia/Manila | Design Team | Luis Reyes] Logo v2 is in the shared folder. Please review before Friday.
+[2026-12-15 00:49 Asia/Manila | Ops Crew | Nina Cruz] todo: book the site visit for the Pasig warehouse
+
+> who_is_waiting_on_me 
+DATA CURRENT. Session WORKING. Last stored message: 2026-12-15 00:49 Asia/Manila. Checked 2026-12-15 01:19 Asia/Manila.
+Maya Santos is waiting on you (1):
+  [2026-12-14 23:50 Asia/Manila | Ops Crew | Maya Santos] Marco, can you confirm the Harbour Street roof quote today?
+
+> open_tasks 
+DATA CURRENT. Session WORKING. Last stored message: 2026-12-15 00:49 Asia/Manila. Checked 2026-12-15 01:19 Asia/Manila.
+Open task for you (owner), asked by Maya Santos: [2026-12-14 23:50 Asia/Manila | Ops Crew | Maya Santos] Marco, can you confirm the Harbour Street roof quote today?
+Open task for unassigned, asked by Luis Reyes: [2026-12-15 00:19 Asia/Manila | Design Team | Luis Reyes] Logo v2 is in the shared folder. Please review before Friday.
+Open task for unassigned, asked by Nina Cruz: [2026-12-15 00:49 Asia/Manila | Ops Crew | Nina Cruz] todo: book the site visit for the Pasig warehouse
+
+> search_project {"term": "quote"}
+DATA CURRENT. Session WORKING. Last stored message: 2026-12-15 00:49 Asia/Manila. Checked 2026-12-15 01:19 Asia/Manila.
+[2026-12-14 23:50 Asia/Manila | Ops Crew | Maya Santos] Marco, can you confirm the Harbour Street roof quote today?
+
+> needs_attention 
+DATA CURRENT. Session WORKING. Last stored message: 2026-12-15 00:49 Asia/Manila. Checked 2026-12-15 01:19 Asia/Manila.
+asks you something or makes a request that mentions you, and you have not written in that chat since; an open task assigned to you: [2026-12-14 23:50 Asia/Manila | Ops Crew | Maya Santos] Marco, can you confirm the Harbour Street roof quote today?
+  [PASS] every answer opens with DATA CURRENT
+  [PASS] the three approved messages appear with sender and time
+  [PASS] the Family Chat message appears in no answer
+  [PASS] the Harbour Street request is listed as waiting on the owner
+
+--- step 2: kill the stand-in (the WhatsApp bridge goes down), then two more messages are sent while it is down ---
+(the two messages exist in WhatsApp; the stand-in was killed, so it sent no status event; the watchdog's read-only probe of
+GET /api/sessions/default is what notices, within a second here)
+
+==============================================================================
+STEP 2 ANSWERS: the bridge is down; every answer must say it may be missing messages
+==============================================================================
+
+> what_did_i_miss {"since": "12h"}
+DATA STALE: the WhatsApp session is UNREACHABLE (since 2026-12-15 01:49 Asia/Manila); messages after 2026-12-15 00:49 Asia/Manila may be missing until the back-fill finishes. Session UNREACHABLE. Last stored message: 2026-12-15 00:49 Asia/Manila. Checked 2026-12-15 01:49 Asia/Manila.
+[2026-12-14 23:50 Asia/Manila | Ops Crew | Maya Santos] Marco, can you confirm the Harbour Street roof quote today?
+[2026-12-15 00:19 Asia/Manila | Design Team | Luis Reyes] Logo v2 is in the shared folder. Please review before Friday.
+[2026-12-15 00:49 Asia/Manila | Ops Crew | Nina Cruz] todo: book the site visit for the Pasig warehouse
+
+> who_is_waiting_on_me 
+DATA STALE: the WhatsApp session is UNREACHABLE (since 2026-12-15 01:49 Asia/Manila); messages after 2026-12-15 00:49 Asia/Manila may be missing until the back-fill finishes. Session UNREACHABLE. Last stored message: 2026-12-15 00:49 Asia/Manila. Checked 2026-12-15 01:49 Asia/Manila.
+Maya Santos is waiting on you (1):
+  [2026-12-14 23:50 Asia/Manila | Ops Crew | Maya Santos] Marco, can you confirm the Harbour Street roof quote today?
+
+> open_tasks 
+DATA STALE: the WhatsApp session is UNREACHABLE (since 2026-12-15 01:49 Asia/Manila); messages after 2026-12-15 00:49 Asia/Manila may be missing until the back-fill finishes. Session UNREACHABLE. Last stored message: 2026-12-15 00:49 Asia/Manila. Checked 2026-12-15 01:49 Asia/Manila.
+Open task for you (owner), asked by Maya Santos: [2026-12-14 23:50 Asia/Manila | Ops Crew | Maya Santos] Marco, can you confirm the Harbour Street roof quote today?
+Open task for unassigned, asked by Luis Reyes: [2026-12-15 00:19 Asia/Manila | Design Team | Luis Reyes] Logo v2 is in the shared folder. Please review before Friday.
+Open task for unassigned, asked by Nina Cruz: [2026-12-15 00:49 Asia/Manila | Ops Crew | Nina Cruz] todo: book the site visit for the Pasig warehouse
+
+> search_project {"term": "quote"}
+DATA STALE: the WhatsApp session is UNREACHABLE (since 2026-12-15 01:49 Asia/Manila); messages after 2026-12-15 00:49 Asia/Manila may be missing until the back-fill finishes. Session UNREACHABLE. Last stored message: 2026-12-15 00:49 Asia/Manila. Checked 2026-12-15 01:49 Asia/Manila.
+[2026-12-14 23:50 Asia/Manila | Ops Crew | Maya Santos] Marco, can you confirm the Harbour Street roof quote today?
+
+> needs_attention 
+DATA STALE: the WhatsApp session is UNREACHABLE (since 2026-12-15 01:49 Asia/Manila); messages after 2026-12-15 00:49 Asia/Manila may be missing until the back-fill finishes. Session UNREACHABLE. Last stored message: 2026-12-15 00:49 Asia/Manila. Checked 2026-12-15 01:49 Asia/Manila.
+asks you something or makes a request that mentions you, and you have not written in that chat since; an open task assigned to you: [2026-12-14 23:50 Asia/Manila | Ops Crew | Maya Santos] Marco, can you confirm the Harbour Street roof quote today?
+  [PASS] every answer opens with DATA STALE and names the session state
+  [PASS] every answer carries stale = true in its structured freshness
+  [PASS] the two messages sent while down are not in the database yet
+
+--- step 3: reconnect; the receiver back-fills the gap through the REST list and answers current again ---
+
+==============================================================================
+STEP 3 ANSWERS: reconnected and back-filled
+==============================================================================
+
+> what_did_i_miss {"since": "12h"}
+DATA CURRENT. Session WORKING. Last stored message: 2026-12-15 01:44 Asia/Manila. Checked 2026-12-15 01:49 Asia/Manila.
+[2026-12-14 23:50 Asia/Manila | Ops Crew | Maya Santos] Marco, can you confirm the Harbour Street roof quote today?
+[2026-12-15 00:19 Asia/Manila | Design Team | Luis Reyes] Logo v2 is in the shared folder. Please review before Friday.
+[2026-12-15 00:49 Asia/Manila | Ops Crew | Nina Cruz] todo: book the site visit for the Pasig warehouse
+[2026-12-15 01:39 Asia/Manila | Design Team | Luis Reyes] Client approved the logo, sending invoices tomorrow
+[2026-12-15 01:44 Asia/Manila | Ops Crew | Maya Santos] Marco, are you coming to the Pasig warehouse visit on Thursday?
+
+> who_is_waiting_on_me 
+DATA CURRENT. Session WORKING. Last stored message: 2026-12-15 01:44 Asia/Manila. Checked 2026-12-15 01:49 Asia/Manila.
+Maya Santos is waiting on you (2):
+  [2026-12-14 23:50 Asia/Manila | Ops Crew | Maya Santos] Marco, can you confirm the Harbour Street roof quote today?
+  [2026-12-15 01:44 Asia/Manila | Ops Crew | Maya Santos] Marco, are you coming to the Pasig warehouse visit on Thursday?
+
+> open_tasks 
+DATA CURRENT. Session WORKING. Last stored message: 2026-12-15 01:44 Asia/Manila. Checked 2026-12-15 01:49 Asia/Manila.
+Open task for you (owner), asked by Maya Santos: [2026-12-14 23:50 Asia/Manila | Ops Crew | Maya Santos] Marco, can you confirm the Harbour Street roof quote today?
+Open task for unassigned, asked by Luis Reyes: [2026-12-15 00:19 Asia/Manila | Design Team | Luis Reyes] Logo v2 is in the shared folder. Please review before Friday.
+Open task for unassigned, asked by Nina Cruz: [2026-12-15 00:49 Asia/Manila | Ops Crew | Nina Cruz] todo: book the site visit for the Pasig warehouse
+
+> search_project {"term": "quote"}
+DATA CURRENT. Session WORKING. Last stored message: 2026-12-15 01:44 Asia/Manila. Checked 2026-12-15 01:49 Asia/Manila.
+[2026-12-14 23:50 Asia/Manila | Ops Crew | Maya Santos] Marco, can you confirm the Harbour Street roof quote today?
+
+> needs_attention 
+DATA CURRENT. Session WORKING. Last stored message: 2026-12-15 01:44 Asia/Manila. Checked 2026-12-15 01:49 Asia/Manila.
+asks you something or makes a request that mentions you, and you have not written in that chat since; an open task assigned to you: [2026-12-14 23:50 Asia/Manila | Ops Crew | Maya Santos] Marco, can you confirm the Harbour Street roof quote today?
+asks you something or makes a request that mentions you, and you have not written in that chat since: [2026-12-15 01:44 Asia/Manila | Ops Crew | Maya Santos] Marco, are you coming to the Pasig warehouse visit on Thursday?
+  [PASS] after reconnect every answer is DATA CURRENT
+  [PASS] both messages sent while down are now present with sender and time
+  [PASS] no message was stored twice (5 distinct ids, 5 rows)
+
+--- step 4: the unapproved chat and the no-reply guarantee ---
+rows stored for Family Chat: 0 of 5 total rows
+receiver counters: {"backfill_done": 2, "backfill_duplicate": 1, "backfill_stored": 2, "dropped_unapproved": 2, "duplicate": 3, "events_received": 14, "messages_seen": 11, "status_events": 6, "stored": 3}
+
+> search_project {"term": "lechon"}
+DATA CURRENT. Session WORKING. Last stored message: 2026-12-15 01:44 Asia/Manila. Checked 2026-12-15 01:49 Asia/Manila.
+No matching messages in the approved chats.
+  [PASS] zero rows stored for the unapproved chat
+  [PASS] the unapproved deliveries were counted as dropped
+  [PASS] searching for the unapproved chat's words finds nothing
+  [PASS] the stand-in was never asked to send anything (sent attempts: 0)
+
+--- step 5: the same question over stdio, the way Claude Code starts the server ---
+> needs_attention (stdio)
+DATA CURRENT. Session WORKING. Last stored message: 2026-12-15 01:44 Asia/Manila. Checked 2026-12-15 03:49 Asia/Manila.
+asks you something or makes a request that mentions you, and you have not written in that chat since; an open task assigned to you: [2026-12-14 23:50 Asia/Manila | Ops Crew | Maya Santos] Marco, can you confirm the Harbour Street roof quote today?
+asks you something or makes a request that mentions you, and you have not written in that chat since: [2026-12-15 01:44 Asia/Manila | Ops Crew | Maya Santos] Marco, are you coming to the Pasig warehouse visit on Thursday?
+  [PASS] the stdio server answers with the same freshness line
+
+checks: 15, passed 15, failed 0

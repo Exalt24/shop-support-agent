@@ -1,0 +1,592 @@
+URL: https://waha.devlike.pro/docs/how-to/storages/
+STATUS: 200
+
+Despite the trend in open source software, we made WAHA free! 🎉
+
+To keep WAHA going, please 🎁 Support Us using the new Community tier ($5/mo) on Patreon, Boosty or Crypto 🙏
+WAHA
+📖 Documentation
+📝 Blog
+🎁 Support Us
+📧 Contact
+👇 More
+🌍 Language
+GitHub
+Get Started
+📄 Overview
+🔍 How-to guides
+🔧 Install & Update
+📊 Dashboard
+📚 Swagger (OpenAPI)
+🖥️ Sessions
+📤 Send messages
+📥 Receive messages
+🔄 Events
+🆔 Profile
+🌐 Proxy
+📶 Polls
+💬 Chats
+👤 Contacts
+📢 Channels
+🟢 Status
+👥 Groups
+✅ Presence
+🏷️ Labels
+📅 Event Message
+📞 Calls
+🏭 Engines
+⚙️ Configuration
+🔍 Observability
+🔒 Security
+🗄️ Storages
+🛠️ Development
+➕ WAHA Plus
+🧩 Apps
+🏭 Engines
+🔌 Integrations
+On this page
+Sessions Storage
+Sessions - Local
+Sessions - PostgreSQL
+Sessions - MongoDB
+Media Storage
+Media - Local
+Media - PostgreSQL
+Media - S3
+Namespace
+Local Storage
+PostgreSQL / MongoDB
+FAQ
+Multiple Workers - Single Database Server
+🗄️ Storages
+
+WAHA uses several Storage types. Below you can find a list of these storage options and how to configure them.
+
+🖥️ Session Storage - store the session data (such as authentication information, configuration, and other data that is required to keep the session alive and connected to WhatsApp)
+🖼️ Media Storage - store the media files (such as images, videos, and other files that are received from the WhatsApp instance)
+Click to open full size.
+Storage	WEBJS	WPP	NOWEB	GOWS
+Local - 🖥️ Session	✔️		✔️	✔️
+Local - 🖼️ Media	✔️		✔️	✔️
+PostgresSQL - 🖥️ Session	✔️		✔️	✔️
+PostgresSQL - 🖼️ Media	✔️		✔️	✔️
+S3 - 🖼️ Media	✔️		✔️	✔️
+MongoDB - 🖥️ Session	✔️		✔️	❌
+MongoDB is deprecated and no new features will be added to it.
+Any S3 Compatible storage can be used, such as AWS S3, MinIO, DigitalOcean Spaces, etc. For in-house solutions, you can use MinIO.
+
+You can find complete docker-compose.yaml with all storages and other configurations and use it as the starting point for your project.
+
+Sessions Storage
+
+🖥️ Session Storage is used to store session data, such as authentication information, configuration, and other data that is required to keep the session alive and connected to WhatsApp.
+
+If you want to save your session and avoid scanning the QR code every time you launch WAHA, you MUST connect the session storage to the container.
+
+For the session storage, you can use the following options:
+
+Local - the default option, stores the session data in the local storage using files.
+PostgreSQL - stores the session data in the PostgreSQL database.
+MongoDB - stores the session data in the MongoDB database.
+
+You can find complete docker-compose.yaml with all storages and other configurations and use it as the starting point for your project.
+
+Sessions - Local
+
+By default, the WAHA uses the local storage (files) to store the session data.
+
+It’s a well-tested solution even for production with multiple sessions
+
+Quick Start
+
+To use local storage with session persistence, you need to mount a volume to the /app/.sessions directory. Here are the common ways to do this:
+
+Using Docker Run (recommended for development):
+docker run -v `pwd`/.sessions:/app/.sessions -p 3000:3000 devlikeapro/waha
+Using Docker Compose (recommended for production):
+services:
+
+  waha:
+
+    image: devlikeapro/waha
+
+    volumes:
+
+      - ./.sessions:/app/.sessions
+
+    ports:
+
+      - "127.0.0.1:3000:3000"
+Using Custom Directory (if you need a specific location):
+docker run -v /custom/path/to/sessions:/app/.sessions -p 3000:3000 devlikeapro/waha
+Configuration Options
+WAHA_LOCAL_STORE_BASE_DIR=/app/.sessions - Override the base directory for local storage
+Useful for handling Azure “dot” restrictions #597
+Default: /app/.sessions
+WAHA_NAMESPACE and WAHA_SESSION_NAMESPACE - see Namespace for details
+Health Check
+
+WAHA provides health check endpoints.
+
+Sessions - PostgreSQL
+
+If you want to use the PostgreSQL to store the session data, you need to set WHATSAPP_SESSIONS_POSTGRESQL_URL environment variable
+
+Using Docker Run
+
+docker run \
+
+    -e WHATSAPP_SESSIONS_POSTGRESQL_URL=postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable \
+
+    -p 3000:3000 \
+
+    devlikeapro/waha
+
+Using Docker Compose
+
+docker-compose.yaml
+services:
+
+  waha:
+
+    image: devlikeapro/waha
+
+    ports:
+
+      - "127.0.0.1:3000:3000"
+
+    environment:
+
+      - WHATSAPP_SESSIONS_POSTGRESQL_URL=postgres://postgres:postgres@postgres:5432/postgres?sslmode=disable
+
+    depends_on:
+
+      - postgres
+
+
+
+  postgres:
+
+    image: postgres:17
+
+    environment:
+
+      - POSTGRES_USER=postgres
+
+      - POSTGRES_PASSWORD=postgres
+
+      - POSTGRES_DB=postgres
+
+    volumes:
+
+      - postgres_data:/var/lib/postgresql/data
+
+    command:
+
+      - postgres
+
+      - "-c"
+
+      - "max_connections=3000"
+
+
+
+volumes:
+
+  postgres_data:
+❓ I want to run >100 sessions on PostgreSQL | pg sorry, too many clients already
+
+WAHA uses Multiple Databases schema
+
+👉 Read how WAHA uses databases in the Namespace section.
+
+Sessions - MongoDB
+
+Deprecated
+
+MongoDB storage is deprecated and no new features will be added to it.
+
+👉 Use PostgresSQL instead for new installations.
+
+If you want to use the MongoDB to store the session data, you need to:
+
+Start the MongoDB server (using docker or any other way). You can either start your own MongoDB server or use the one of cloud providers, like MongoDB Atlas.
+Set WHATSAPP_SESSIONS_MONGO_URL=mongodb://user:password@host:port/ environment variable to connect to the MongoDB server.
+
+We recommend using your own MongoDB server as close as possible to the WAHA server for the best performance and security reasons.
+
+WAHA uses Multiple Databases schema
+
+👉 Read how WAHA uses databases in the Namespace section.
+
+First, you need to start MongoDB server:
+
+docker run -d -p 27017:27017 --name mongodb -v mongo-data:/data/db mongo
+
+Then, you need to run the WAHA with the WHATSAPP_SESSIONS_MONGO_URL environment variable (please note using --network host option as well)
+
+docker run -e WHATSAPP_SESSIONS_MONGO_URL=mongodb://localhost:27017/ --network host devlikeapro/waha
+
+That’s all you need to do to use MongoDB storage. All session authentication data will be automatically stored in the MongoDB database.
+
+For managing and troubleshooting MongoDB, we recommend using MongoDB Compass.
+
+Health Check
+
+WAHA provides health check endpoints.
+
+Media Storage
+
+When your WhatsApp instance receives media files, it stores them in the 🖼️ Media Storage.
+
+You can use the following options to store the media files:
+
+Local - stores the media files in the local storage using files.
+PostgreSQL - stores the media files in the PostgreSQL database.
+S3 - stores the media files in the S3 storage.
+Media - Local
+
+By default, WAHA stores media files in local storage with a 180-second lifetime.
+
+To persist media files:
+
+docker run -v /path/to/on/host/.media:/app/.media \
+
+  -e WHATSAPP_FILES_FOLDER=/app/.media \
+
+  -e WHATSAPP_FILES_LIFETIME=0 \
+
+  -p 3000:3000 \
+
+  devlikeapro/waha
+services:
+
+  waha:
+
+    image: devlikeapro/waha
+
+    volumes:
+
+      - ./.media:/app/.media
+
+    environment:
+
+      - WHATSAPP_FILES_FOLDER=/app/.media
+
+      - WHATSAPP_FILES_LIFETIME=0
+
+    ports:
+
+      - "127.0.0.1:3000:3000"
+Media - PostgreSQL
+
+You can store media files in PostgreSQL.
+
+It’ll create additional media table in each database for session.
+
+WAHA uses Multiple Databases schema
+
+👉 Read how WAHA uses databases in the Namespace section.
+
+docker run \
+
+  -e WAHA_MEDIA_STORAGE=POSTGRESQL \
+
+  -e WAHA_MEDIA_POSTGRESQL_URL=postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable \
+
+  -p 3000:3000 \
+
+  devlikeapro/waha
+services:
+
+  waha:
+
+    image: devlikeapro/waha
+
+    environment:
+
+      - WAHA_MEDIA_STORAGE=POSTGRESQL
+
+      - WAHA_MEDIA_POSTGRESQL_URL=postgres://postgres:postgres@postgres:5432/postgres?sslmode=disable
+
+    ports:
+
+      - "127.0.0.1:3000:3000"
+
+    depends_on:
+
+      - postgres
+
+
+
+  postgres:
+
+    image: postgres:17
+
+    environment:
+
+      - POSTGRES_USER=postgres
+
+      - POSTGRES_PASSWORD=postgres
+
+      - POSTGRES_DB=postgres
+
+    volumes:
+
+      - postgres_data:/var/lib/postgresql/data
+
+
+
+volumes:
+
+  postgres_data:
+Media - S3
+
+To store media files in S3-compatible storage:
+
+docker run \
+
+  -e WAHA_MEDIA_STORAGE=S3 \
+
+  -e WAHA_S3_REGION=eu-west-1 \
+
+  -e WAHA_S3_BUCKET=waha \
+
+  -e WAHA_S3_ACCESS_KEY_ID=minioadmin \
+
+  -e WAHA_S3_SECRET_ACCESS_KEY=minioadmin \
+
+  -e WAHA_S3_ENDPOINT=http://127.0.0.1:9000 \
+
+  -e WAHA_S3_FORCE_PATH_STYLE=True \
+
+  -e WAHA_S3_PROXY_FILES=False \
+
+  -p 3000:3000 \
+
+  devlikeapro/waha
+services:
+
+  waha:
+
+    image: devlikeapro/waha
+
+    environment:
+
+      - WAHA_MEDIA_STORAGE=S3
+
+      - WAHA_S3_REGION=eu-west-1
+
+      - WAHA_S3_BUCKET=waha
+
+      - WAHA_S3_ACCESS_KEY_ID=minioadmin
+
+      - WAHA_S3_SECRET_ACCESS_KEY=minioadmin
+
+      - WAHA_S3_ENDPOINT=http://minio:9000
+
+      - WAHA_S3_FORCE_PATH_STYLE=True
+
+      - WAHA_S3_PROXY_FILES=False
+
+    ports:
+
+      - "127.0.0.1:3000:3000"
+
+    depends_on:
+
+      - minio
+
+
+
+  minio:
+
+    image: minio/minio
+
+    environment:
+
+      - MINIO_ROOT_USER=minioadmin
+
+      - MINIO_ROOT_PASSWORD=minioadmin
+
+    command: server /data --console-address ":9001"
+
+    volumes:
+
+      - minio_data:/data
+
+    ports:
+
+      - "9000:9000"
+
+      - "9001:9001"
+
+
+
+volumes:
+
+  minio_data:
+
+S3 metadata for each file:
+
+x-amz-meta-waha-session=default - session name
+x-amz-meta-waha-chat-id=111111111111111@lid - chat ID
+x-amz-meta-waha-message-id=true_111... - message ID
+x-amz-meta-waha-created-at=1700000000000 - upload time, unix epoch in milliseconds
+x-amz-meta-waha-media-filename=report%20%E5%8C%85.pdf - media file name, percent-encoded
+
+The x-amz-meta-waha-media-filename value is URL-encoded (percent-encoded).
+
+Decode it to get the original name:
+
+decodeURIComponent('report%20%E5%8C%85.pdf'); // 'report 包.pdf'
+
+from urllib.parse import unquote
+
+unquote('report%20%E5%8C%85.pdf')  # 'report 包.pdf'
+Namespace
+
+Each Engine Has Its Own Namespace
+
+WAHA uses 🗄️ Storage Namespace to isolate 🏭 Engines data.
+
+There are two environment variables that control namespaces:
+
+WAHA_NAMESPACE — controls the main storage (apps, API keys, shared config). Defaults to the current engine name.
+WAHA_SESSION_NAMESPACE — controls session-specific storage (auth data, session files). Defaults to the current engine name.
+
+👉🏻 Set WAHA_NAMESPACE=all to share apps, API keys, and common config across engines while switching between them:
+
+.env
+WAHA_NAMESPACE=all
+
+
+
+# To share session authentication between WEBJS/WPP engines
+
+# WAHA_SESSION_NAMESPACE=webjs
+
+⚠️ Keep WAHA_SESSION_NAMESPACE unset in most cases. Changing it is an advanced setup and is not backward compatible with existing session data.
+
+Local Storage
+
+Namespaces map to directory paths under the base dir (default /app/.sessions):
+
+/app/.sessions/{namespace}/waha.sqlite3 — main WAHA SQLite database
+/app/.sessions/{session_namespace}/{session}/ — session-specific data
+.sessions/
+
+├── all/                      # WAHA_NAMESPACE=all (main WAHA storage)
+
+│   └── waha.sqlite3
+
+│
+
+├── webjs/                    # WAHA_SESSION_NAMESPACE=webjs
+
+│   ├── default/
+
+│   └── another-session/
+
+│
+
+└── noweb/                    # WAHA_SESSION_NAMESPACE=noweb
+
+    └── default/
+PostgreSQL / MongoDB
+
+When using PostgreSQL or MongoDB, WAHA creates multiple databases using the credentials provided in the connection URL:
+
+waha_{namespace} — a single database with session configuration and common parameters
+waha_{session_namespace}_{session} — a separate database per session with credentials, messages, contacts, and other session-specific data
+
+Namespaces
+
+ 
+
+This approach provides several benefits:
+
+Easy monitoring of storage usage per session
+Better stability when running multiple sessions
+Isolation between sessions — if one session’s database has issues, it won’t affect others
+
+User Permissions
+
+Make sure that the user that connects to the database has create/drop permissions on the databases.
+
+FAQ
+Multiple Workers - Single Database Server
+
+When running multiple WAHA workers with the same database, you MUST set a unique WAHA_WORKER_ID for each worker to prevent conflicts and ensure proper operation.
+
+Example configuration for multiple workers:
+
+services:
+
+  waha-worker-1:
+
+    image: devlikeapro/waha
+
+    environment:
+
+      - WAHA_WORKER_ID=worker-1
+
+      - WHATSAPP_SESSIONS_POSTGRESQL_URL=postgres://postgres:postgres@postgres:5432/postgres?sslmode=disable
+
+    ports:
+
+      - "127.0.0.1:3000:3000"
+
+    depends_on:
+
+      - postgres
+
+
+
+  waha-worker-2:
+
+    image: devlikeapro/waha
+
+    environment:
+
+      - WAHA_WORKER_ID=worker-2
+
+      - WHATSAPP_SESSIONS_POSTGRESQL_URL=postgres://postgres:postgres@postgres:5432/postgres?sslmode=disable
+
+    ports:
+
+      - "127.0.0.1:3001:3000"
+
+    depends_on:
+
+      - postgres
+
+
+
+  postgres:
+
+    image: postgres:17
+
+    environment:
+
+      - POSTGRES_USER=postgres
+
+      - POSTGRES_PASSWORD=postgres
+
+      - POSTGRES_DB=postgres
+
+    volumes:
+
+      - postgres_data:/var/lib/postgresql/data
+
+
+
+volumes:
+
+  postgres_data:
+ Edit this page on GitHub
+Prev
+🔒 Security
+Next
+🛠️ Development
+Top

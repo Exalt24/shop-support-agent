@@ -1,0 +1,2044 @@
+URL: https://waha.devlike.pro/docs/how-to/events/
+STATUS: 200
+
+Despite the trend in open source software, we made WAHA free! 🎉
+
+To keep WAHA going, please 🎁 Support Us using the new Community tier ($5/mo) on Patreon, Boosty or Crypto 🙏
+WAHA
+📖 Documentation
+📝 Blog
+🎁 Support Us
+📧 Contact
+👇 More
+🌍 Language
+GitHub
+Get Started
+📄 Overview
+🔍 How-to guides
+🔧 Install & Update
+📊 Dashboard
+📚 Swagger (OpenAPI)
+🖥️ Sessions
+📤 Send messages
+📥 Receive messages
+🔄 Events
+🆔 Profile
+🌐 Proxy
+📶 Polls
+💬 Chats
+👤 Contacts
+📢 Channels
+🟢 Status
+👥 Groups
+✅ Presence
+🏷️ Labels
+📅 Event Message
+📞 Calls
+🏭 Engines
+⚙️ Configuration
+🔍 Observability
+🔒 Security
+🗄️ Storages
+🛠️ Development
+➕ WAHA Plus
+🧩 Apps
+🏭 Engines
+🔌 Integrations
+On this page
+Webhooks
+Session webhooks
+Global webhooks
+Retries
+Headers
+HMAC authentication
+Examples
+Websockets
+Examples
+Event Payload
+Structure
+Metadata
+Events
+session.status
+message
+message.any
+message.reaction
+message.ack
+message.ack.group
+message.waiting
+message.edited
+message.revoked
+chat.archive
+group.v2.join
+group.v2.leave
+group.v2.participants
+group.v2.participants.join-request
+group.v2.participants.tag
+group.v2.update
+presence.update
+poll.vote
+poll.vote.failed
+event.response
+event.response.failed
+label.upsert
+label.deleted
+label.chat.added
+label.chat.deleted
+call.received
+call.accepted
+call.rejected
+engine.event
+Deprecated Events
+group.join
+group.leave
+state.change
+🔄 Events
+
+In order to notify your application about events in the WhatsApp API, you can use Webhooks and Websockets.
+
+👉 See the list of all available events in the Events section.
+
+🌟 You can observe Events in real-time using 📊 Dashboard - Event Monitor!
+
+Webhooks
+
+Webhooks are a way for two different applications to communicate with each other in real-time. When a certain event happens in one application, it sends a message to another application through a webhook URL. The receiving application can then take action based on the information received.
+
+Session webhooks
+
+You can define webhooks configuration per session when you start it with POST /api/sessions/ request data.
+
+Here’s a simple example:
+
+{
+
+  "name": "default",
+
+  "config": {
+
+    "webhooks": [
+
+      {
+
+        "url": "https://webhook.site/11111111-1111-1111-1111-11111111",
+
+        "events": [
+
+          "message"
+
+        ]
+
+      }
+
+    ]
+
+  }
+
+}
+
+Here’s available configuration options for webhooks
+
+{
+
+  "name": "default",
+
+  "config": {
+
+    "webhooks": [
+
+      {
+
+        "url": "https://webhook.site/11111111-1111-1111-1111-11111111",
+
+        "events": [
+
+          "message"
+
+        ],
+
+        "hmac": {
+
+          "key": "your-secret-key"
+
+        },
+
+        "retries": {
+
+          "policy": "constant",
+
+          "delaySeconds": 2,
+
+          "attempts": 15
+
+        },
+
+        "customHeaders": [
+
+          {
+
+            "name": "X-My-Custom-Header",
+
+            "value": "Value"
+
+          }
+
+        ]
+
+      }
+
+    ]
+
+  }
+
+}
+Global webhooks
+
+There’s a way how you can configure 🔄 Webhooks for all sessions at once - by settings these environment variables:
+
+WHATSAPP_HOOK_URL=https://webhook.site/11111111-1111-1111-1111-11111111 - to set up a URL for the webhook
+WHATSAPP_HOOK_EVENTS=message,message.any,state.change - specify events.
+WHATSAPP_HOOK_EVENTS=* - subscribe to all events.
+We don’t suggest using * or all events for production, it can generate a lot of requests.
+WHATSAPP_HOOK_HMAC_KEY=your-secret-key - the same as hmac.key field in the webhook configuration.
+WHATSAPP_HOOK_RETRIES_POLICY=linear - the same as retries.policy field in the webhook configuration.
+WHATSAPP_HOOK_RETRIES_DELAY_SECONDS=2 - the same as retries.delaySeconds field in the webhook configuration.
+WHATSAPP_HOOK_RETRIES_ATTEMPTS=4
+WHATSAPP_HOOK_CUSTOM_HEADERS=X-My-Custom-Header-1:Value;X-My-Custom-Header-2:Value - the same as customHeaders field in the webhook configuration.
+Use Header:Value format and separate them by ;.
+
+That webhook configuration does not appear in session.config field in GET /api/sessions/ request.
+
+💡 You can open https://webhook.site and paste URL from it to url field, and you’ll see all requests immediately in your browser to intercept the webhook’s payload.
+
+Retries
+
+You can configure retry policy for webhooks by settings config.retries structure when POST /api/sessions/:
+
+{
+
+  "name": "default",
+
+  "config": {
+
+    "webhooks": [
+
+      {
+
+        "url": "https://webhook.site/11111111-1111-1111-1111-11111111",
+
+        "events": [
+
+          "message"
+
+        ],
+
+        "retries": {
+
+          "policy": "constant",
+
+          "delaySeconds": 2,
+
+          "attempts": 15
+
+        }
+
+      }
+
+    ]
+
+  }
+
+}
+
+Possible policy:
+
+constant - retry with the same delay between attempts (2, 2, 2, 2)
+linear - retry with linear backoff (2, 4, 6, 8)
+exponential - retry with exponential backoff with 20% jitter (2, 4.1, 8.4, 16.3).
+Headers
+
+When you receive a webhook request to your API endpoint, you’ll get those headers:
+
+X-Webhook-Request-Id - unique request id for each webhook request.
+X-Webhook-Timestamp - Unix timestamp in milliseconds when the webhook was sent.
+
+If you’re using HMAC authentication you’ll get two additional headers:
+
+X-Webhook-Hmac - message authentication code for the raw body in HTTP POST request that send to your endpoint.
+X-Webhook-Hmac-Algorithm - sha512 - algorithm that have been used to create X-Webhook-Hmac value.
+
+You can send any customer headers by defining config.webhooks.customHeaders fields this way:
+
+{
+
+  "name": "default",
+
+  "config": {
+
+    "webhooks": [
+
+      {
+
+        "url": "https://webhook.site/11111111-1111-1111-1111-11111111",
+
+        "events": [
+
+          "message"
+
+        ],
+
+        "customHeaders": [
+
+          {
+
+            "name": "X-My-Custom-Header",
+
+            "value": "Value"
+
+          }
+
+        ]
+
+      }
+
+    ]
+
+  }
+
+}
+HMAC authentication
+
+You can authenticate webhook sender by using HMAC Authentication.
+
+Define you secret key in config.hmac.key field when you start session with POST /api/sessions/:
+{
+
+  "name": "default",
+
+  "config": {
+
+    "webhooks": [
+
+      {
+
+        "url": "https://webhook.site/11111111-1111-1111-1111-11111111",
+
+        "events": [
+
+          "message"
+
+        ],
+
+        "hmac": {
+
+          "key": "your-secret-key"
+
+        }
+
+      }
+
+    ]
+
+  }
+
+}
+After that you’ll receive all webhooks payload with two additional headers:
+X-Webhook-Hmac - message authentication code for the raw body in HTTP POST request that send to your endpoint.
+X-Webhook-Hmac-Algorithm - sha512 - algorithm that have been used to create X-Webhook-Hmac value.
+Implement the authentication algorithm by hashing body and using secret key and then verifying it with X-Webhook-Hmac value. Please check your implementation here ->
+
+Here’s example for
+
+# Full body
+{"event":"message","session":"default","engine":"WEBJS"}
+# Secret key
+my-secret-key
+# X-Webhook-Hmac-Algorithm
+sha512
+# X-Webhook-Hmac
+208f8a55dde9e05519e898b10b89bf0d0b3b0fdf11fdbf09b6b90476301b98d8097c462b2b17a6ce93b6b47a136cf2e78a33a63f6752c2c1631777076153fa89
+Examples
+
+Here’s few examples of how to handle webhook in different languages:
+
+Python guide
+
+Do you use another language?
+
+Please create a short guide how to handle webhook and send message after you finish your setup! You can create a pull request with your favorite language in the GitHub, in examples folder ->.
+
+Websockets
+
+You can use Websockets to receive messages in real-time!
+
+Install websocat first.
+
+# Listen all sessions and events
+
+# -E to end the connection when the server closes it
+
+websocat -E ws://localhost:3000/ws
+
+
+
+# Use secure (SSL/HTTPS) connection - add wss://
+
+websocat -E wss://localhost:3000/ws
+
+
+
+# Add your API key
+
+websocat -E ws://localhost:3000/ws?x-api-key=123
+
+
+
+# Listen all sessions and events
+
+websocat -E ws://localhost:3000/ws?session=*&events=*
+
+
+
+# Listen certain events
+
+websocat -E ws://localhost:3000/ws?session=*&events=session.status&events=message
+
+
+
+# If you want to see the logs and ping the server every 10 seconds
+
+websocat -v --ping-interval=10 -E ws://localhost:3000/ws
+
+
+
+# Listen certain session
+
+websocat -E ws://localhost:3000/ws?session=default&events=session.status
+
+
+
+# With API Key
+
+websocat -E ws://localhost:3000/ws?x-api-key=123
+
+Parameters:
+
+session - session name, * for all sessions
+events - list of events, * for all events
+events=* doesn’t include engine.event. You need to specify events=*&events=engine.event if you want to listen all events
+x-api-key - your API key
+Examples
+JavaScript
+// Configuration
+
+const apiKey = '123'; // Replace with your API key
+
+const baseUrl = 'ws://localhost:3000/ws';
+
+const session = '*'; // Use '*' to listen to all sessions
+
+const events = ['session.status', 'message']; // List of events to listen to
+
+
+
+// Construct the WebSocket URL with query parameters
+
+const queryParams = new URLSearchParams({
+
+    'x-api-key': apiKey,
+
+    session,
+
+    ...events.reduce((acc, event) => ({ ...acc, events: event }), {}) // Add multiple 'events' params
+
+});
+
+const wsUrl = `${baseUrl}?${queryParams.toString()}`;
+
+
+
+// Initialize WebSocket connection
+
+const socket = new WebSocket(wsUrl);
+
+
+
+// Handle incoming messages
+
+socket.onmessage = (event) => {
+
+    console.log('Received:', event.data);
+
+};
+
+
+
+// Handle errors
+
+socket.onerror = (error) => {
+
+    console.error('WebSocket Error:', error);
+
+};
+
+
+
+// Handle connection open
+
+socket.onopen = () => {
+
+    console.log('WebSocket connection established:', wsUrl);
+
+};
+
+
+
+// Handle connection close
+
+socket.onclose = () => {
+
+    console.log('WebSocket connection closed');
+
+};
+Event Payload
+Structure
+
+In Webhooks or Websockets you’ll receive the following payload:
+
+{
+
+  // lower case ULID - https://github.com/ulid/spec
+
+  "id": "evt_1111111111111111111111111111",
+
+  // timestamp in milliseconds
+
+  "timestamp": 1741249702485,
+
+  // event name
+
+  "event": "message",
+
+  // session name
+
+  "session": "default",
+
+  // 'metadata' provided when you created the session
+
+  "metadata": {
+
+    "user.id": "123",
+
+    "user.email": "email@example.com"
+
+  },
+
+  // me - your own contact, if authenticated and WORKING
+
+  "me": {
+
+    "id": "71111111111@c.us",
+
+    "pushName": "~"
+
+  },
+
+  "payload": {
+
+    ... // event specific data
+
+  },
+
+  "environment": {
+
+    "tier": "CORE",
+
+    "version": "2023.10.12"
+
+  },
+
+  "engine": "WEBJS"
+
+}
+Metadata
+
+You can provide additional metadata when you start the session with Start Session request data.
+
+message
+{
+
+  "event": "message",
+
+  "session": "default",
+
+  // 'metadata' provided when you created the session
+
+  "metadata": {
+
+    "user.id": "123",
+
+    "user.email": "email@example.com"
+
+  },
+
+  ...
+
+}
+
+You’ll receive the same metadata in the webhook payload.
+
+Events
+
+Here’s the list of features that are available by 🏭 Engines:
+
+🖥️ Sessions - Events
+📤 Messages - Events
+💬 Chats - Events
+👥 Groups - Events
+🏷️ Labels - Events
+✅ Presence - Events
+📶 Polls - Events
+📞 Calls - Events
+session.status
+
+The session.status event is triggered when the session status changes.
+
+STOPPED - session is stopped
+STARTING - session is starting
+SCAN_QR_CODE - session is required to scan QR code or login via phone number
+When you receive the session.status event with SCAN_QR_CODE status, you can fetch updated QR ->
+The SCAN_QR_CODE is issued every time when QR updated (WhatsApp requirements)
+PASSKEY_REQUIRED - WhatsApp asks for a passkey (WebAuthn) to finish pairing, data holds the challenge to sign
+PASSKEY_CONFIRMATION_REQUIRED - the user must check a code before pairing completes, data holds the code
+Both are steps of the same flow, see 🔑 Passkey ->
+WORKING - session is working and ready to use
+FAILED - session is failed due to some error. It’s likely that authorization is required again or device has been disconnected from that account. Try to restart the session and if it doesn’t help - logout and start the session again.
+session.status
+{
+
+    "event": "session.status",
+
+    "session": "default",
+
+    "me": {
+
+        "id": "7911111@c.us",
+
+        "pushName": "~"
+
+    },
+
+    "payload": {
+
+        "status": "WORKING",
+
+        "statuses": [ 
+
+            {
+
+                "status": "STOPPED",
+
+                "timestamp": 1700000001000,
+
+            },
+
+            {
+
+                "status": "STARTING",
+
+                "timestamp": 1700000002000,
+
+            },
+
+            {
+
+                "status": "WORKING",
+
+                "timestamp": 1700000003000,
+
+            },
+
+        ],
+
+        "data": null,
+
+    },
+
+    "engine": "WEBJS",
+
+    "environment": {
+
+        "version": "2023.10.12",
+
+        "engine": "WEBJS",
+
+        "tier": "CORE"
+
+    }
+
+}
+status - current session status
+statuses - recent 3 statuses
+data - extra info that belongs to the current status, null for most of them
+
+The data field is how a status carries whatever it needs, without adding a new event for every step WhatsApp introduces. Today the passkey statuses use it - 🔑 Passkey ->:
+
+session.status - PASSKEY_REQUIRED
+{
+
+    "event": "session.status",
+
+    "session": "default",
+
+    "payload": {
+
+        "status": "PASSKEY_REQUIRED",
+
+        "statuses": [ /* ... */ ],
+
+        // WebAuthn request options - pass it to
+
+        // navigator.credentials.get({ publicKey: data })
+
+        "data": {
+
+            "challenge": "9WVUYm9AsQ...",
+
+            "timeout": 60000,
+
+            "rpId": "web.whatsapp.com",
+
+            "allowCredentials": [
+
+                {
+
+                    "id": "AX8bTgH2...",
+
+                    "type": "public-key",
+
+                    "transports": ["internal", "hybrid"]
+
+                }
+
+            ],
+
+            "userVerification": "required"
+
+        },
+
+    },
+
+    "engine": "GOWS",
+
+}
+session.status - PASSKEY_CONFIRMATION_REQUIRED
+{
+
+    "event": "session.status",
+
+    "session": "default",
+
+    "payload": {
+
+        "status": "PASSKEY_CONFIRMATION_REQUIRED",
+
+        "statuses": [ /* ... */ ],
+
+        // The code the user must check against the one shown on their phone
+
+        "data": {
+
+            "code": "1234"
+
+        },
+
+    },
+
+    "engine": "GOWS",
+
+}
+
+The WORKING status also uses data when WhatsApp puts the account under a Reachout Timelock (shadow-restriction on messaging new contacts, the cause of server returned error 463 on send). The session stays WORKING - do NOT restart or logout it, the restriction lifts automatically. Available in GOWS, NOWEB and WEBJS engines, see Reachout Timelock ->:
+
+session.status - WORKING - Reachout Timelock
+{
+
+    "event": "session.status",
+
+    "session": "default",
+
+    "payload": {
+
+        "status": "WORKING",
+
+        "statuses": [ /* ... */ ],
+
+        // WhatsApp restricts messaging NEW contacts until "timeEnforcementEnds"
+
+        // WAHA re-issues WORKING with "isActive": false when the lock lifts
+
+        "data": {
+
+            "reachoutTimelock": {
+
+                "enforcementType": "RESTRICT_ALL_COMPANIONS",
+
+                "isActive": true,
+
+                "timeEnforcementEnds": 1784477333
+
+            }
+
+        },
+
+    },
+
+    "engine": "GOWS",
+
+}
+
+Reachout Timelock
+
+Reachout Timelock means WhatsApp has shadow-restricted the account for reaching out to too many new contacts - sending messages to new contacts fails with server returned error 463 until it ends.
+
+When you receive reachoutTimelock (in session.status data or in the me info):
+
+Do NOT restart, logout or re-pair the session - it does not lift the restriction. The session is healthy, stays connected and remains in WORKING status.
+Pause outreach to new contacts until timeEnforcementEnds (unix timestamp, seconds) - watch for the follow-up session.status event with isActive: false when the restriction lifts.
+Messaging existing chats generally still works - WhatsApp only blocks 1:1 messages to contacts without an established chat.
+WAHA does NOT block any API calls while timelocked - WhatsApp enforces the restriction server-side.
+
+The data field is also used for Message Capping - WhatsApp’s per-cycle quota on messaging new contacts (the cause of server returned error 475 on send once CAPPED). The session stays WORKING - do NOT restart or logout it, the quota resets automatically at cycleEnd. See Message Capping ->:
+
+session.status - WORKING - Message Capping
+{
+
+    "event": "session.status",
+
+    "session": "default",
+
+    "payload": {
+
+        "status": "WORKING",
+
+        "statuses": [ /* ... */ ],
+
+        // WhatsApp caps how many NEW contacts the account may message per cycle
+
+        // WAHA re-issues WORKING whenever the capping state changes
+
+        "data": {
+
+            "messageCapping": {
+
+                "cappingStatus": "FIRST_WARNING",
+
+                "totalQuota": 1000,
+
+                "usedQuota": 640,
+
+                "cycleStart": 1782874800,
+
+                "cycleEnd": 1785553199,
+
+                "mvStatus": "NOT_ELIGIBLE",
+
+                "oteStatus": "NOT_ELIGIBLE"
+
+            }
+
+        },
+
+    },
+
+    "engine": "GOWS",
+
+}
+
+Message Capping
+
+Message Capping means WhatsApp has put a per-cycle quota on how many new contacts the account may message - once CAPPED, sending messages to new contacts fails with server returned error 475 until the cycle resets.
+
+When you receive messageCapping (in session.status data or in the me info):
+
+Do NOT restart, logout or re-pair the session - it does not reset the quota. The session is healthy, stays connected and remains in WORKING status.
+Watch cappingStatus - FIRST_WARNING and SECOND_WARNING mean the account is approaching the cap, so slow down outreach to new contacts before it becomes CAPPED.
+Once CAPPED - pause outreach to new contacts until cycleEnd (unix timestamp, seconds), when WhatsApp resets the quota.
+Messaging existing chats still works - the quota only counts 1:1 messages to contacts without an established chat.
+WAHA does NOT block any API calls while capped - WhatsApp enforces the quota server-side.
+
+GOWS - session.status
+
+Read more about FAILED status details like data.reason in the 🏭 Engines - GOWS docs.
+
+message
+
+Incoming message (text/audio/files)
+
+message
+{
+
+  "event": "message",
+
+  "session": "default",
+
+  "engine": "WEBJS",
+
+  "payload": {
+
+    "id": "true_111111111111111@lid_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+
+    "timestamp": 1667561485,
+
+    "from": "111111111111111@lid",
+
+    "fromMe": true,
+
+    "source": "app",
+
+    "to": "111111111111111@lid",
+
+    "body": "Hi there!",
+
+    "hasMedia": false,
+
+    "ack": 1,
+
+    "vCards": [],
+
+    "_data": {
+
+        ...
+
+    }
+
+  }
+
+}
+
+Fields:
+
+hasMedia: true | false - indicates if the message has media attached
+media.url: http://localhost:8000/... - the URL to download the media
+_data - internal engine data, can be different for each engine
+source: app|api - can be api for message.any event if you send a message via WAHA API. Otherwise, it’s app.
+
+It’s possible to have hasMedia: true, but media.url: null - it means WAHA didn’t download media due to configuration (media still has mimetype and filename attributes).
+
+👉 Read more receiving Media Files
+message.any
+
+Fired on all message creations, including your own. The payload is the same as for message event.
+
+message.any
+  "event": "message.any",
+
+  "session": "default",
+
+  "engine": "WEBJS",
+
+  "payload": {
+
+    ...
+
+  }
+
+}
+
+Fields:
+
+source: app|api - can be api for message.any event if you send a message via WAHA API. Otherwise, it’s app.
+message.reaction
+
+Receive events when a message is reacted to by a user (or yourself reacting to a message).
+
+payload.reaction.text - emoji that was used to react to the message. It’ll be an empty string if the reaction was removed.
+payload.reaction.messageId - id of the message that was reacted to.
+payload._data - reaction in a raw format from the engine, can be different for each engine
+message.reaction
+{
+
+    "event": "message.reaction",
+
+    "session": "default",
+
+    "me": {
+
+        "id": "79222222222@c.us",
+
+        "pushName": "WAHA"
+
+    },
+
+    "payload": {
+
+        "id": "false_111111111111111@lid_11111111111111111111111111111111",
+
+        "from": "111111111111111@lid",
+
+        "fromMe": false,
+
+        "participant": "111111111111111@lid",
+
+        "to": "111111111111111@lid",
+
+        "timestamp": 1710481111.853,
+
+        "reaction": {
+
+            "text": "🙏",
+
+            "messageId": "true_111111111111111@lid_11111111111111111111111111111111"
+
+        },
+
+        "_data": {}
+
+    },
+
+    "engine": "WEBJS",
+
+    "environment": {
+
+        "version": "2024.3.3",
+
+        "engine": "WEBJS",
+
+        "tier": "CORE",
+
+        "browser": "/usr/bin/google-chrome-stable"
+
+    }
+
+}
+
+NOWEB engine note - reactions were sent in ‘message’ and ‘message.any’ events, not it’s available only in ‘message.reaction’!"
+
+message.ack
+
+Receive events when server or recipient gets the message, read or played it.
+
+ackName field contains message status (ack has the same meaning, but show the value in int, but we keep it for backward compatability, they much to each other)
+
+Possible message ack statuses:
+
+ackName: ERROR, ack: -1 - error occurred
+ackName: PENDING, ack: 0 - message is pending
+ackName: SERVER, ack: 1 - message was sent to server
+ackName: DEVICE, ack: 2 - message was sent to the device
+ackName: READ, ack: 3 - recipient read message
+ackName: PLAYED, ack: 4 - recipient played the message
+
+The payload may have more fields, it depends on the engine you use, but here’s a minimum amount that all engines send:
+
+message.ack
+{
+
+  "event": "message.ack",
+
+  "session": "default",
+
+  "engine": "WEBJS",
+
+  "payload": {
+
+    "id":"true_111111111111111@lid_4CC5EDD64BC22EBA6D639F2AF571346C",
+
+    "from":"111111111111111@lid",
+
+    "participant": null,
+
+    "fromMe":true,
+
+    "ack":3,
+
+    "ackName":"READ"
+
+  }
+
+}
+message.ack.group
+
+The message.ack.group event is triggered when a message in a group chat is acknowledged by a participant.
+
+message.ack.group
+{
+
+  "event": "message.ack",
+
+  "session": "default",
+
+  "engine": "WEBJS",
+
+  "payload": {
+
+    "id":"true_11111111111@g.us_4CC5EDD64BC22EBA6D639F2AF571346C_9999@lid",
+
+    "from":"11111111111@g.us",
+
+    "participant": "9999@lid",
+
+    "fromMe":true,
+
+    "ack":3,
+
+    "ackName":"READ"
+
+  }
+
+}
+message.waiting
+
+Happens when you see Waiting for this message. This may take a while. on your phone.
+
+message.waiting
+{
+
+  "event": "message.waiting",
+
+  "session": "default",
+
+  "engine": "WEBJS",
+
+  "payload": {
+
+    "id": "true_111111111111111@lid_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+
+    "timestamp": 1667561485,
+
+    "from": "111111111111111@lid",
+
+    "fromMe": true,
+
+    "to": "111111111111111@lid",
+
+    ...
+
+    "_data": {
+
+      ...
+
+    }
+
+  }
+
+}
+message.edited
+
+The message.edited event is message edited
+
+message.edited
+{
+
+  "event": "message.edited",
+
+  "session": "default",
+
+  "payload": {
+
+    "id": "false_111111111111111@lid_BBBBBBBBBBBBBBBBBBBBB[_participant]",
+
+    ...,
+
+    "editedMessageId": "AAAAAAAAAAAAAAAA",
+
+    "body": "New body",
+
+    "_data": ...,
+
+  }
+
+}
+
+Fields:
+
+message.id - message if for edit action
+In format false_{chatId}_{revokeActionMessageId}[_{participant}]
+It’s not the revoked message (but it can be the same, for instance, in WEBJS)
+editedMessageId - the edited message id in format {messageId}, without chatId
+body - the new body (text) of the message
+message.revoked
+
+The message.revoked event is triggered when a user, whether it be you or any other participant, revokes a previously sent message.
+
+message.revoked
+{
+
+  "event": "message.revoked",
+
+  "session": "default",
+
+  "payload": {
+
+    "after": {
+
+      "id": "false_111111111111111@lid_BBBBBBBBBBBBBBBBBBBBB[_participant]",
+
+      "_data": ...,
+
+      ...,
+
+    },
+
+    "revokedMessageId": "AAAAAAAAAAAAAAAA",
+
+    "before": null
+
+  }
+
+}
+
+Fields:
+
+after.id - message if for revoke action
+In format false_{chatId}_{revokeActionMessageId}[_{participant}]
+It’s not the revoked message (but it can be the same, for instance, in WEBJS)
+revokedMessageId - the revoked message id in format {messageId}, without chatId
+before - is null in most cases.
+chat.archive
+
+The chat.archive event is triggered when a chat is archived or unarchived.
+
+chat.archive
+{
+
+  "event": "chat.archive",
+
+  "session": "default",
+
+  "payload": {
+
+    "id": "111111111111111@lid",
+
+    "timestamp": 1667561485,
+
+    "archived": true <== or false
+
+  },
+
+  ...
+
+}
+group.v2.join
+
+group.v2.join happens when you join or are added to a group.
+
+group.v2.join
+{
+
+  "event": "group.v2.join",
+
+  "session": "default",
+
+  "payload": {
+
+    "group": {
+
+      "id": "1231231232@g.us",
+
+      "subject": "Work Group",
+
+      "description": "Group description",
+
+      "invite": "https://chat.whatsapp.com/invitecode",
+
+      "membersCanAddNewMember": true,
+
+      "membersCanSendMessages": true,
+
+      "newMembersApprovalRequired": true,
+
+      "participants": [
+
+        {
+
+          "id": "999999999999999@lid",
+
+          "role": "participant"
+
+        }
+
+      ]
+
+    },
+
+    "timestamp": 789456123,
+
+    "_data": {}
+
+  }
+
+}
+group - group information
+id - group ID
+subject - group name
+description - group description
+invite - invite link
+membersCanAddNewMember - if members can add new members
+membersCanSendMessages - if members can send messages
+newMembersApprovalRequired - if new members need approval from admins
+participants - list of participants (check group.v2.participants for more details)
+timestamp - event timestamp
+_data - engine specific data
+group.v2.leave
+
+group.v2.leave happens when you leave or are removed from a group.
+
+group.v2.leave
+{
+
+  "event": "group.v2.leave",
+
+  "session": "default",
+
+  "payload": {
+
+    "group": {
+
+      "id": "1231231232@g.us"
+
+    },
+
+    "timestamp": 789456123,
+
+    "_data": {}
+
+  }
+
+}
+group.id - group ID
+timestamp - event timestamp
+_data - engine specific data
+group.v2.participants
+
+group.v2.participants happens when someone join or leave a group.
+
+ℹ️ It might duplicate group.v2.join and group.v2.leave events for your ID.
+
+group.v2.participants
+{
+
+  "event": "group.v2.participants",
+
+  "session": "default",
+
+  "payload": {
+
+    "type": "join",
+
+    "timestamp": 1666943582,
+
+    "group": {
+
+      "id": "123456789@g.us"
+
+    },
+
+    "participants": [
+
+      {
+
+        "id": "123456789@lid",
+
+        "role": "participant"
+
+      }
+
+    ],
+
+    "_data": {}
+
+  }
+
+}
+type - event type. Possible values:
+join - when someone joins the group
+leave - when someone leaves the group
+promote - when someone is promoted to admin
+demote - when someone is demoted to regular participant
+participants - list of participants (contains only changed participants)
+id - participant ID
+role - participant role. Possible values:
+left - left the group
+participant - regular participant
+admin - group admin
+superadmin - group super admin
+_data - engine specific data
+group.v2.participants.join-request
+
+group.v2.participants.join-request happens when a request to join a group with membership approval enabled is created, rejected or revoked.
+
+You can list, approve and reject the requests with the 👥 Groups - Join requests API.
+
+ℹ️ There is no accepted action - when a request is approved, the user joins the group and you get group.v2.participants event with type: join.
+
+group.v2.participants.join-request
+{
+
+  "event": "group.v2.participants.join-request",
+
+  "session": "default",
+
+  "payload": {
+
+    "group": {
+
+      "id": "123456789@g.us"
+
+    },
+
+    "action": "created",
+
+    "requesterId": "123456789@lid",
+
+    "requesterPn": "123456789@c.us",
+
+    "requestMethod": "invite_link",
+
+    "timestamp": 1666943582,
+
+    "_data": {}
+
+  }
+
+}
+action - what happened to the request. Possible values:
+created - a user requested to join the group
+rejected - an admin rejected the request
+revoked - the requester cancelled their own request
+requesterId - ID of the user requesting to join the group (@lid)
+requesterPn - phone number ID of the requester, if known (can be null)
+requestMethod - how the request was created (can be null). Possible values:
+invite_link - the user requested to join via invite link
+linked_group_join - the user requested to join via a linked community group
+non_admin_add - a regular member added the user, so admin approval is required
+_data - engine specific data
+
+⚠️ WEBJS and WPP emit only the created action - WhatsApp Web shows no message when a request is rejected or revoked, so browser engines can not see it. Use NOWEB or GOWS if you need the rejected and revoked actions.
+
+group.v2.participants.tag
+
+group.v2.participants.tag happens when a participant sets or removes their member tag in a group, including your own changes made with the 👥 Groups - Member Tags API.
+
+group.v2.participants.tag
+{
+
+  "event": "group.v2.participants.tag",
+
+  "session": "default",
+
+  "payload": {
+
+    "group": {
+
+      "id": "123456789@g.us"
+
+    },
+
+    "participant": {
+
+      "id": "123456789@lid",
+
+      "pn": "123456789@c.us"
+
+    },
+
+    "tag": "Manager",
+
+    "timestamp": 1666943582,
+
+    "_data": {}
+
+  }
+
+}
+participant.id - ID of the participant (@lid in most groups)
+participant.pn - phone number ID of the participant, if known (can be null)
+tag - the new tag, null when the participant removed it
+timestamp - when the tag was changed
+_data - engine specific data
+
+ℹ️ Tags set before you linked the session arrive with the history sync without an event - use GET /api/{session}/groups/{groupId}/participants/v2/tags for the current state.
+
+group.v2.update
+
+group.v2.update happens when the group information is updated.
+
+group.v2.update
+{
+
+  "event": "group.v2.update",
+
+  "session": "default",
+
+  "payload": {
+
+    "group": {
+
+      "id": "1231231232@g.us",
+
+      "subject": "New Work Group Name"
+
+    },
+
+    "timestamp": 789456123,
+
+    "_data": {}
+
+  }
+
+}
+group - group information with updates field (may contain all fields in some engines)
+See details in group.v2.join
+timestamp - event timestamp
+_data - engine specific data
+presence.update
+
+You can subscribe to presence.update webhook event to get the most recent presence information.
+
+presence.update
+{
+
+    "event": "presence.update",
+
+    "session": "default",
+
+    "payload": {
+
+        "id": "111111111111111111@g.us",
+
+        "presences": [
+
+            {
+
+                "participant": "111111111111111@lid",
+
+                "lastKnownPresence": "typing",
+
+                "lastSeen": null
+
+            }
+
+        ]
+
+    },
+
+    "engine": "NOWEB"
+
+}
+payload.id indicates the chat - either direct chat with a contact or a group chat.
+payload.id.[].participant - certain participant presence status. For a direct chat there’s only one participant.
+lastKnownPresence statuses that you can set or get for chats:
+online
+offline
+typing
+recording
+paused
+poll.vote
+
+We have a dedicated page how to send polls and receive votes!
+
+poll.vote
+{
+
+  "event": "poll.vote",
+
+  "session": "default",
+
+  "payload": {
+
+    "vote": {
+
+      "id": "false_111111111111111@lid_83ACBE602A05C79B234B54415E95EE8A",
+
+      "to": "me",
+
+      "from": "111111111111111@lid",
+
+      "fromMe": false,
+
+      "selectedOptions": ["Awesome!"],
+
+      "timestamp": 1692861427
+
+    },
+
+    "poll": {
+
+      "id": "true_111111111111111@lid_BAE5F2EF5C69001E",
+
+      "to": "111111111111111@lid",
+
+      "from": "me",
+
+      "fromMe": true
+
+    }
+
+  },
+
+  "engine": "NOWEB"
+
+}
+poll.vote.failed
+
+We have a dedicated page how to send polls and receive votes!
+
+poll.vote.failed
+{
+
+  "event": "poll.vote.failed",
+
+  "session": "default",
+
+  "payload": {
+
+    "vote": {
+
+      "id": "false_111111111111111@lid_2E8C4CDA89EDE3BC0BC7F605364B8451",
+
+      "to": "me",
+
+      "from": "111111111111111@lid",
+
+      "fromMe": false,
+
+      "selectedOptions": [],
+
+      "timestamp": 1692956972
+
+    },
+
+    "poll": {
+
+      "id": "true_111111111111111@lid_BAE595F4E0A2042C",
+
+      "to": "111111111111111@lid",
+
+      "from": "me",
+
+      "fromMe": true
+
+    }
+
+  },
+
+  "engine": "NOWEB"
+
+}
+event.response
+
+Read more about 📅 Event Message
+
+event.response
+{
+
+  "id": "evt_00000000000000000000001",
+
+  "session": "default",
+
+  "event": "event.response",
+
+  "payload": {
+
+    "id": "false_111111111111111@lid_58BBBBBBBBBBBBBBBBBBBBBBBB",
+
+    "timestamp": 1747707858,
+
+    "from": "111111111111111@lid",
+
+    "participant": null,
+
+    "fromMe": false,
+
+    "eventCreationKey": {
+
+      "id": "false_999999999999999@lid_3EBAAAAAAAAAAAAAAAAAAAAAAAAAA",
+
+      "to": "me",
+
+      "from": "999999999999999@lid",
+
+      "fromMe": false
+
+    },
+
+    "eventResponse": {
+
+      "response": "GOING",
+
+      "timestampMs": 1747707858429,
+
+      "extraGuestCount": 0
+
+    },
+
+    "source": "app",
+
+    "ack": null,
+
+    "ackName": "UNKNOWN",
+
+    "replyTo": null,
+
+    "_data": {...},
+
+  }
+
+}
+
+Payload:
+
+Most of the fields are the same as for message and message.any events
+eventCreationKey: Information about the original event message
+id: Unique identifier of the original event message
+Format {fromMe}_{chatId}_{messageId}[_{participant}])
+You need to parse it to get messageId and find event that you sent previously, fromMe and chatId is from participant, not yours.
+to: Recipient of the original event message (usually “me”)
+from: WhatsApp ID of the sender of the original event message
+fromMe: Boolean indicating if the original event was sent by you
+eventResponse: Details of the user’s response to the event
+response: The selected response option: GOING, NOT_GOING, MAYBE
+timestampMs: Unix timestamp in milliseconds when the response was made
+extraGuestCount: Number of additional guests the respondent is bringing (0\1)
+source: Source of the message (usually “app”)
+ack: Acknowledgment status code
+ackName: Human-readable acknowledgment status
+replyTo: Object with info about the replied-to message (null if not a reply) — includes id, participant, body, hasMedia, media
+_data: Raw data object containing additional information
+event.response.failed
+
+Read more about 📅 Event Message
+
+Sometimes it happens that we didn’t manager to decrypt the response for the event. In that case you’ll get event.response.failed event with eventResponse: null.
+
+Resend the Event Message one more time if you get this event to get a new response
+
+event.response.failed
+{
+
+  "id": "evt_00000000000000000000001",
+
+  "session": "default",
+
+  "event": "event.response.failed",
+
+  "payload": {
+
+    "id": "false_111111111111111@lid_58BBBBBBBBBBBBBBBBBBBBBBBB",
+
+    "timestamp": 1747707858,
+
+    "from": "111111111111111@lid",
+
+    "participant": null,
+
+    "fromMe": false,
+
+    "eventCreationKey": {
+
+      "id": "false_999999999999999@lid_3EBAAAAAAAAAAAAAAAAAAAAAAAAAA",
+
+      "to": "me",
+
+      "from": "999999999999999@lid",
+
+      "fromMe": false
+
+    },
+
+    "eventResponse": null, // <=== eventResponse will be null in that case
+
+    "source": "app",
+
+    "ack": null,
+
+    "ackName": "UNKNOWN",
+
+    "replyTo": null,
+
+    "_data": {...},
+
+  }
+
+}
+
+Payload:
+
+the same as for event.response payload, but with eventResponse: null
+label.upsert
+label.upsert
+{
+
+  "event": "label.upsert",
+
+  "session": "default",
+
+  "payload": {
+
+    "id": "10",
+
+    "name": "Label Name",
+
+    "color": 14,
+
+    "colorHex": "#00a0f2"
+
+  },
+
+  "engine": "NOWEB",
+
+  ...
+
+}
+label.deleted
+label.deleted
+{
+
+  "event": "label.deleted",
+
+  "session": "default",
+
+  "payload": {
+
+    "id": "10",
+
+    "name": "",
+
+    "color": 14,
+
+    "colorHex": "#00a0f2"
+
+  },
+
+  "engine": "NOWEB",
+
+  ...
+
+}
+label.chat.added
+label.chat.added
+{
+
+  "event": "label.chat.added",
+
+  "session": "default",
+
+  "payload": {
+
+    "labelId": "6",
+
+    "chatId": "111111111111111@lid",
+
+    "label": null <=== right after scanning QR it can be null. 
+
+  },
+
+  "engine": "NOWEB",
+
+  ...
+
+}
+label.chat.deleted
+label.chat.deleted
+{
+
+  "event": "label.chat.deleted",
+
+  "session": "default",
+
+  "payload": {
+
+    "labelId": "6",
+
+    "chatId": "111111111111111@lid",
+
+    "label": null
+
+  },
+
+  "engine": "NOWEB",
+
+  ...
+
+}
+call.received
+
+You received an incoming call in WhatsApp (either 1-on-1 or group call).
+
+call.received
+{
+
+  "event": "call.received",
+
+  "session": "default",
+
+  "payload": {
+
+    "id": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+
+    "from": "222222222222222@lid",
+
+    "timestamp": 1721374000,
+
+    "isVideo": false,
+
+    "isGroup": false,
+
+    "_data": {}
+
+  },
+
+  ...
+
+}
+call.accepted
+
+Happens when an incoming call is accepted (on another device) in WhatsApp (either 1-on-1 or group call).
+
+call.accepted
+{
+
+  "event": "call.accepted",
+
+  "session": "default",
+
+  "payload": {
+
+    "id": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+
+    "from": "222222222222222@lid",
+
+    "timestamp": 1721374000,
+
+    "isVideo": false,
+
+    "isGroup": false,
+
+    "_data": {}
+
+  },
+
+  ...
+
+}
+call.rejected
+
+Call has been rejected or terminated.
+
+call.rejected
+{
+
+  "event": "call.rejected",
+
+  "session": "default",
+
+  "payload": {
+
+    "id": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+
+    "from": "222222222222222@lid",
+
+    "timestamp": 1721374000,
+
+    "isVideo": false,
+
+    "isGroup": false,
+
+    "_data": {}
+
+  },
+
+  ...
+
+}
+engine.event
+
+Low-level engine event, for debug and troubleshooting purposes.
+
+engine.event
+{
+
+  "event": "engine.event",
+
+  "session": "default",
+
+  "engine": "NOWEB",
+
+  "payload": {
+
+    "event": "messages.upsert",
+
+    "data": {"":  ""}
+
+  }
+
+}
+Deprecated Events
+group.join
+
+⚠️ DEPRECATED. payload has engine specific data. Use group.v2.leave instead.
+
+group.join
+{
+
+  "event": "group.join",
+
+  "session": "default",
+
+  "engine": "WEBJS",
+
+  "payload": {
+
+    ...
+
+  }
+
+}
+group.leave
+
+⚠️ DEPRECATED. payload has engine specific data. Use group.v2.leave instead.
+
+group.leave
+{
+
+  "event": "group.leave",
+
+  "session": "default",
+
+  "engine": "WEBJS",
+
+  "payload": {
+
+    ...
+
+  }
+
+}
+state.change
+
+⚠️ DEPRECATED, use session.status event instead.
+
+It’s an internal engine’s state, not session status.
+
+state.change
+{
+
+  "event": "state.change",
+
+  "session": "default",
+
+  "engine": "WEBJS",
+
+  "payload": {
+
+    ...
+
+  }
+
+}
+ Edit this page on GitHub
+Prev
+📥 Receive messages
+Next
+🆔 Profile
+Top

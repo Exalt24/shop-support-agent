@@ -1,0 +1,34 @@
+baseline: green (136 passed in 136.24s (0:02:16))
+ 0  CAUGHT   ingest.py      a message from an unapproved chat is stored  <- FAILED whatsapp-brain/tests/test_ingest.py::test_an_unapproved_group_is_dropped_counted_and_never_touches_the_database
+ 1  CAUGHT   ingest.py      the dropped counter no longer proves anything was dropped  <- FAILED whatsapp-brain/tests/test_ingest.py::test_an_unapproved_group_is_dropped_counted_and_never_touches_the_database
+ 2  CAUGHT   ingest.py      a repeated delivery rewrites the stored message  <- FAILED whatsapp-brain/tests/test_ingest.py::test_a_repeated_delivery_changes_nothing_even_if_the_repeat_says_something_else
+ 3  CAUGHT   ingest.py      every group message is attributed to the group, not the sender  <- FAILED whatsapp-brain/tests/test_ingest.py::test_an_approved_group_message_is_stored_with_sender_name_and_time_as_delivered
+ 4  CAUGHT   ingest.py      the sender's display name is lost  <- FAILED whatsapp-brain/tests/test_ingest.py::test_an_approved_group_message_is_stored_with_sender_name_and_time_as_delivered
+ 5  CAUGHT   ingest.py      the owner's time zone is baked into stored times  <- FAILED whatsapp-brain/tests/test_ingest.py::test_an_approved_group_message_is_stored_with_sender_name_and_time_as_delivered
+ 6  CAUGHT   ingest.py      a FAILED or STOPPED session opens no gap, so nothing is back-filled and nothing is marked stale  <- FAILED whatsapp-brain/tests/test_ingest.py::test_a_failed_session_opens_one_gap_and_a_second_failure_does_not_open_another
+ 7  CAUGHT   ingest.py      a hard kill leaves the gap starting after the missed messages  <- FAILED whatsapp-brain/tests/test_disconnect.py::test_a_long_silent_outage_is_back_filled_from_the_last_thing_heard_not_from_the_restart
+ 8  CAUGHT   ingest.py      a late older status event overwrites a newer one  <- FAILED whatsapp-brain/tests/test_ingest.py::test_an_older_status_event_arriving_late_does_not_overwrite_a_newer_one
+ 9  CAUGHT   backfill.py    the back-fill window starts after the gap, losing the edge  <- FAILED whatsapp-brain/tests/test_watchdog.py::test_the_probe_sees_the_return_when_the_webhook_never_arrives_and_the_backfill_fills_the_gap
+10  CAUGHT   backfill.py    the back-fill skips a message at every page boundary  <- FAILED whatsapp-brain/tests/test_disconnect.py::test_backfill_pages_through_more_messages_than_one_page_in_either_order[desc]
+11  CAUGHT   backfill.py    the back-fill reads only the first page  <- FAILED whatsapp-brain/tests/test_disconnect.py::test_backfill_pages_through_more_messages_than_one_page_in_either_order[desc]
+12  CAUGHT   backfill.py    a back-fill that failed is never retried and the data stays stale forever  <- FAILED whatsapp-brain/tests/test_disconnect.py::test_kill_the_standin_send_while_down_bring_it_back_and_nothing_is_lost_or_doubled
+13  CAUGHT   backfill.py    a failed back-fill closes the gap and the data is reported current  <- FAILED whatsapp-brain/tests/test_disconnect.py::test_a_failed_backfill_leaves_the_gap_open_and_data_stale_and_the_next_working_event_retries
+14  CAUGHT   brain.py       data is reported current while a gap is still open  <- FAILED whatsapp-brain/tests/test_brain.py::test_freshness_stays_stale_after_working_returns_until_the_gap_is_backfilled
+15  CAUGHT   brain.py       data is reported current while the session is FAILED or STOPPED  <- FAILED whatsapp-brain/tests/test_brain.py::test_freshness_is_stale_whenever_the_session_is_not_working[FAILED]
+16  CAUGHT   brain.py       a row from an unapproved chat is shown if one gets into the table  <- FAILED whatsapp-brain/tests/test_brain.py::test_messages_from_an_unapproved_chat_never_appear_even_if_a_row_is_forced_in
+17  CAUGHT   brain.py       a question the owner already answered is still listed as waiting  <- FAILED whatsapp-brain/tests/test_brain.py::test_a_question_that_names_the_owner_is_waiting_until_the_owner_writes_in_that_chat
+18  CAUGHT   brain.py       times are shown in UTC but labelled as the owner's zone  <- FAILED whatsapp-brain/tests/test_brain.py::test_freshness_is_current_when_working_with_no_open_gap
+19  CAUGHT   brain.py       the owner's own messages are listed as missed  <- FAILED whatsapp-brain/tests/test_brain.py::test_what_did_i_miss_lists_other_peoples_messages_since_the_time_with_sender_and_local_time
+20  CAUGHT   brain.py       a cited message no longer names its sender  <- FAILED whatsapp-brain/tests/test_brain.py::test_what_did_i_miss_lists_other_peoples_messages_since_the_time_with_sender_and_local_time
+21  CAUGHT   brain.py       search returns every message whatever the term  <- FAILED whatsapp-brain/tests/test_brain.py::test_full_text_search_finds_words_phrases_and_respects_dates_inclusively
+22  CAUGHT   rules.py       a polite request is no longer a request  <- FAILED whatsapp-brain/tests/test_brain.py::test_a_mention_by_number_names_the_owner
+23  CAUGHT   db.py          the read side can write if its role ever can  <- FAILED whatsapp-brain/tests/test_read_only.py::test_a_read_only_connection_refuses_a_write_even_for_a_role_that_could_write
+24  CAUGHT   db.py          the read role can write  <- FAILED whatsapp-brain/tests/test_read_only.py::test_the_reader_role_is_refused_a_write_even_with_read_only_switched_off
+25  CAUGHT   watchdog.py    a killed WAHA that sends no status event is never noticed and answers stay current  <- FAILED whatsapp-brain/tests/test_watchdog.py::test_a_killed_waha_is_noticed_by_the_probe_and_every_answer_goes_stale
+26  CAUGHT   watchdog.py    the probe sees WAHA come back but never back-fills the gap  <- FAILED whatsapp-brain/tests/test_watchdog.py::test_the_probe_sees_the_return_when_the_webhook_never_arrives_and_the_backfill_fills_the_gap
+27  CAUGHT   webhook.py     a forged webhook is accepted  <- FAILED whatsapp-brain/tests/test_contract.py::test_the_signature_matches_the_worked_example_on_the_waha_page
+28  CAUGHT   webhook.py     the signature check uses the wrong algorithm  <- FAILED whatsapp-brain/tests/test_contract.py::test_the_signature_matches_the_worked_example_on_the_waha_page
+29  CAUGHT   mcp_server.py  any bearer token opens the HTTP server  <- FAILED whatsapp-brain/tests/test_mcp.py::test_the_http_transport_refuses_every_request_without_the_exact_token[headers1]
+30  CAUGHT   mcp_server.py  a Basic or bare token is accepted as a bearer token  <- FAILED whatsapp-brain/tests/test_mcp.py::test_the_http_transport_refuses_every_request_without_the_exact_token[headers3]
+31  CAUGHT   mcp_server.py  the tools stop declaring themselves read only  <- FAILED whatsapp-brain/tests/test_mcp.py::test_the_tool_list_is_exactly_the_five_questions_plus_chatgpts_search_and_fetch_and_every_one_is_re
+mutants: 32, caught 32, hung 0, survived 0, in 1028 s

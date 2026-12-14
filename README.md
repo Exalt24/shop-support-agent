@@ -127,6 +127,37 @@ LLM_PROVIDER=xai XAI_API_KEY=... ./.venv/Scripts/python.exe -m uvicorn serve:app
 ./.venv/Scripts/python.exe tests/mutation_check.py xAI                                                  # 158 mutants for the xAI code
 ```
 
+## WhatsApp brain: ask ChatGPT or Claude about your WhatsApp groups, read only (tested against a stand-in WAHA)
+
+Ask what you missed today, who is waiting on you, which tasks are open and who owns them, what someone said about a project last week, and what needs your attention, about your own WhatsApp group chats. WAHA (the WEBJS engine) posts the messages of the WhatsApp groups you approve to a receiver. The receiver keeps them in PostgreSQL 17, and an MCP server answers for Claude over stdio and for a ChatGPT connector over streamable HTTP with a bearer token. Code in `whatsapp-brain/`, design and the source of each shape in [docs/whatsapp-brain.md](docs/whatsapp-brain.md), risks and costs in [docs/whatsapp-limits.md](docs/whatsapp-limits.md).
+
+- **Read only.** No tool sends, edits or deletes, and no code path calls a WAHA send endpoint. The MCP server connects as a Postgres role that can only `select`, in read only transactions. A test scans the source for any other outgoing call.
+- **Approved chats only.** A message from a chat that is not on the approved list is dropped and counted before it reaches the database. The read side joins against the approved list too.
+- **Disconnect and back-fill.** A session that is not WORKING opens a gap and every answer starts with `DATA STALE` until it closes. On reconnect the receiver reads the gap back from WAHA and stores nothing twice. A WAHA killed without a status event is noticed by a read only probe.
+- **PostgreSQL full text search.** `search_project` queries a stored `tsvector` column with a GIN index. Every answer cites each message as `[time | chat | sender]`.
+- **MCP server for Claude and a ChatGPT connector.** Seven tools: the five questions, plus the `search` and `fetch` pair the saved OpenAI pages ask a ChatGPT connector for. Driven by the official `mcp` client in process, over stdio and over HTTP with a bearer token.
+
+```
+docker run -d --name wabrain-pg -e POSTGRES_PASSWORD=localsuper -e POSTGRES_DB=wabrain -p 54941:5432 postgres:17
+./.venv/Scripts/python.exe -m pytest whatsapp-brain/tests -q           # 136 tests, 300 seeded random worlds (its own command: the conftest.py files collide)
+./.venv/Scripts/python.exe whatsapp-brain/tests/mutation_check.py      # 32 mutants: each guard broken on purpose
+./.venv/Scripts/python.exe whatsapp-brain/demo_run.py                  # kill the stand-in, send while it is down, reconnect, ask again
+```
+
+- **Tests:** 136 tests pass in 300 seconds, including 300 seeded random worlds with repeated deliveries, out of order events, unapproved chats and a disconnect in the middle: 17,448 delivered events, 8,259 duplicate deliveries absorbed, 3,883 unapproved deliveries dropped, 6,389 approved messages checked field by field against a small oracle, 2,750 recovered by back-fill ([run](docs/test-runs/2026-12-15-whatsapp-brain-tests.txt)).
+- **Mutation check:** 32 mutants (the approved filter, idempotency, the stale flag, the back-fill window and paging, the read only role and setting, the HMAC check, the bearer check and more), all 32 turn the suite red ([run](docs/test-runs/2026-12-15-whatsapp-brain-mutation-check.txt)).
+- **Demo run:** three messages from two approved groups and one from an unapproved group, kill the stand-in, two more messages while it is down, reconnect, ask again: 15 of 15 checks pass ([run](docs/test-runs/2026-12-15-whatsapp-brain-demo.txt)).
+- **Claude Code:** one real `claude -p` run called `who_is_waiting_on_me` on the stdio server and quoted Maya Santos, the time and the data freshness ([run](docs/test-runs/2026-12-15-whatsapp-brain-claude-cli.txt)).
+
+**Scope and next steps.** Built and tested against a stand-in WAHA written from the saved WAHA pages in `docs/vendor-contract/`. No real WhatsApp number was linked and no real group was read.
+
+Limits:
+
+- WAHA is an unofficial gateway and WhatsApp can restrict a number linked through it. The mitigations and what Meta's official Groups API does and does not cover are in [docs/whatsapp-limits.md](docs/whatsapp-limits.md).
+- Waiting and task answers come from word rules, not understanding, so a request without a trigger word is missed.
+- ChatGPT was not tried with an account. The saved OpenAI pages describe OAuth 2.1 for a protected connector and this server takes a static bearer token, so ChatGPT needs an OAuth layer in front of it.
+- How far back WAHA can read history is not verified. Edits and deletions are not tracked.
+
 ## The support console (login, roles, many stores)
 
 A web console around the same engine. A team can use it, and a new store is a new row rather than a new build. `console_api/` (FastAPI) holds the rules. `console_web/` (Next.js App Router, Tailwind and MUI) is the screen.

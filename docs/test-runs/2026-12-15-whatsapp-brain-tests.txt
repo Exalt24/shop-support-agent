@@ -1,0 +1,7 @@
+.........................................................................................................................RANDOM WORLDS: 300 worlds (239 with a disconnect), 17448 delivered events, 8259 duplicate deliveries absorbed, 3883 unapproved deliveries dropped, 6389 approved messages checked field by field, 2750 messages recovered by back-fill, 1200 answers checked against the oracle
+...............
+============================= slowest 3 durations =============================
+194.94s call     whatsapp-brain/tests/test_random_worlds.py::test_seeded_random_worlds_hold_every_invariant
+15.63s call     whatsapp-brain/tests/test_disconnect.py::test_a_receiver_restart_catches_up_from_the_last_thing_it_knew
+8.18s call     whatsapp-brain/tests/test_watchdog.py::test_the_probe_sees_the_return_when_the_webhook_never_arrives_and_the_backfill_fills_the_gap
+136 passed in 300.01s (0:05:00)
