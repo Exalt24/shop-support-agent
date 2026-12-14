@@ -1,0 +1,167 @@
+SOURCE: https://www.reamaze.com/api/post_messages
+SAVED: 2026-12-14 with a headless Chromium page read, navigation and footer menus left in (no other change)
+
+Explore Features Pricing Developer Integrations Product News Login Try Re:amaze Now
+REAMAZE DEVELOPER
+Back to Developer Home
+API REFERENCE
+GETTING STARTED
+Introduction
+ARTICLES
+Retrieving Articles
+Get Article
+Creating Articles
+Updating Articles
+CHANNELS
+Retrieving Channels
+Get Channel
+CONTACTS
+Retrieving Contacts
+Create Contacts
+Update Contacts
+Get Contact Identities
+Create Identities
+CONTACT NOTES
+Retrieving Notes
+Create Note
+Update a note
+Delete a note
+CONVERSATIONS
+Retrieving Conversations
+Get Conversation
+Creating Conversations
+Updating Conversations
+MESSAGES
+Retrieving Messages
+Creating Messages
+REPORTS
+Volume
+Response Time
+Staff
+Tags
+Channel Summary
+RESPONSE TEMPLATES
+Retrieving Response Templates
+Get Response Templates
+Creating Response Templates
+Updating Response Templates
+STAFF
+Retrieving Staff
+Create Staff User
+SATISFACTION RATINGS
+Retrieving Satisfaction Ratings
+STATUS PAGE
+Retrieving Incidents
+Get Incident
+Create Incident
+Update Incident
+Retrieving Systems
+POST /conversations/{slug}/messages
+
+Issuing a POST call to messages will allow you to create a new message under a specific conversation
+
+Example Request
+curl 'https://{brand}.reamaze.io/api/v1/conversations/{slug}/messages' \
+  -u {login-email}:{api-token} \
+  -H 'Accept: application/json' \
+  -H 'Content-type: application/json' \
+  -X POST -d '{"message": {"body": "foo", "visibility": 1}}'
+
+Example Response
+{
+  "body": "This is the body of the new message you just posted!",
+  "visibility": 0,
+  "created_at":"2014-05-25T21:58:53.286-07:00",
+  "origin_id": "XaEbMed",
+  "user": {
+    "name":"You",
+    "email":"you@example.com"
+  },
+  "conversation": {
+    "subject":"Conversations are awesome",
+    "slug":"conversations-are-awesome",
+    "created_at":"2014-02-25T21:58:53.204-07:00",
+    "category": {
+      "name":"Suggestions",
+      "slug":"suggestions",
+      "email":"suggestions@example.com",
+      "channel":1
+    }
+  }
+}
+
+Notes
+The visibility value can be the following values: 0 (Regular) or 1 (Internal Note).
+The body attribute inside message can be formatted with markdown.
+You may optionally pass in a user attribute hash with email and name inside message to specify the sender. By default, the message will be attributed to the user of the current authentication.
+You may optionally pass in a origin_id attribute inside message to specify a unique identifier of the message. This will help prevent duplicates and identify the message that you are creating.
+You can optionally pass in a suppress_notifications attribute with a value of true to prevent Reamaze from sending any email (or integration) notifications related to this message.
+You can optionally pass in a suppress_autoresolve boolean attribute with a value of true to prevent Reamaze from marking the conversation as done when message[user] is a staff user.
+You can optionally pass in a suppress_surveys attribute with a value of true to prevent Reamaze from sending a satisfaction survey. A date (YYYY-MM-DD ISO format) will suppress surveys before that date.
+You can optionally pass in an attachment string attribute with a URL to attach a file to the message. The URL should specify a valid location where Reamaze can fetch the file.
+You can optionally pass in a recipients array attribute to specify who will receive the message. This should be an array of email addresses or phone numbers. These participants will be automatically added as recipients in future correspondences within the thread.
+
+Join thousands of teams using Reamaze to impress customers. Find out how with a free account.
+
+Get Started - It's Free!
+NAVIGATION
+Pricing
+Sign Up
+Log In
+About
+Help
+DEVELOPER
+Developer Home
+Embed SDK
+Mobile SDK
+Custom Module SDK
+JSON API Reference
+OTHER LINKS
+Book a Demo
+Feature Update Blog
+Re:amaze Publication
+Re:amaze Case Studies
+Resources and Books
+Careers
+Terms of Service
+Privacy Policy
+Privacy Preferences
+Credits
+Compare Re:amaze
+INDUSTRIES
+Helpdesk for SaaS and Web Apps
+Live Chat for eCommerce
+Helpdesk for Education
+Live Chat for Travel and Hospitality
+INTEGRATIONS
+Re:amaze for Shopify
+Re:amaze for Bigcommerce
+Re:amaze for WordPress
+Re:amaze for Stripe
+Re:amaze for Slack
+Re:amaze for Jira
+Re:amaze for Aircall
+Re:amaze for Pipedrive
+Re:amaze for Zapier
+Re:amaze for JustCall
+Re:amaze for RingCentral
+ 
+All Re:amaze Integrations
+MOBILE
+Mobile App for iOS
+Mobile App for Android
+SOCIAL
+Reamaze on Facebook
+@reamaze on Twitter
+@reamaze on Instagram
+Reamaze on YouTube
+COMPANY
+
+Re:amaze is handcrafted with care in San Jose, California.
+
+Do not sell my personal information
+
+support@reamaze.com
+
+
+© 2026 Re:amaze

@@ -1,0 +1,210 @@
+SOURCE: https://www.reamaze.com/api/get_messages
+SAVED: 2026-12-14 with a headless Chromium page read, navigation and footer menus left in (no other change)
+
+Explore Features Pricing Developer Integrations Product News Login Try Re:amaze Now
+REAMAZE DEVELOPER
+Back to Developer Home
+API REFERENCE
+GETTING STARTED
+Introduction
+ARTICLES
+Retrieving Articles
+Get Article
+Creating Articles
+Updating Articles
+CHANNELS
+Retrieving Channels
+Get Channel
+CONTACTS
+Retrieving Contacts
+Create Contacts
+Update Contacts
+Get Contact Identities
+Create Identities
+CONTACT NOTES
+Retrieving Notes
+Create Note
+Update a note
+Delete a note
+CONVERSATIONS
+Retrieving Conversations
+Get Conversation
+Creating Conversations
+Updating Conversations
+MESSAGES
+Retrieving Messages
+Creating Messages
+REPORTS
+Volume
+Response Time
+Staff
+Tags
+Channel Summary
+RESPONSE TEMPLATES
+Retrieving Response Templates
+Get Response Templates
+Creating Response Templates
+Updating Response Templates
+STAFF
+Retrieving Staff
+Create Staff User
+SATISFACTION RATINGS
+Retrieving Satisfaction Ratings
+STATUS PAGE
+Retrieving Incidents
+Get Incident
+Create Incident
+Update Incident
+Retrieving Systems
+GET /messages
+
+Issuing a GET call to messages will allow you to retrieve individual messages for all conversations in the Brand.
+
+Alternative: GET /conversations/{slug}/messages
+
+Alternatively, you can issue a GET to messages within a specific conversation to get messages scoped to that conversation.
+
+Example Request
+curl 'https://{brand}.reamaze.io/api/v1/messages' \
+  -u {login-email}:{api-token} \
+  -H 'Accept: application/json'
+
+Example Response
+{
+  "page_size":30,
+  "page_count":1,
+  "total_count":10,
+  "messages":[
+    {
+      "body":"I'm sorry, Dave. I'm afraid I can't do that.",
+      "visibility":0,
+      "origin": 1,
+      "origin_id": "1234567890",
+      "created_at":"2014-02-25T21:58:53.286-07:00",
+      "user": {
+        "name": "HAL",
+        "email": "hal@example.com"
+      },
+      "recipients":[{
+        "name": "Dave",
+        "email": "dave@example.com"
+      }],
+      "attachments":[{
+        "file_file_name": "secret.png",
+        "file_content_type":"image/png",
+        "file_file_size":69892,
+        "thumb_url": "https://example.com/secret_thumbnail.png",
+        "url": "https://example.com/thumbnail.png",
+        "image?": true
+      }],
+      "conversation": {
+        "subject":"Do you read me?",
+        "slug":"do-you-read-me",
+        "created_at":"2014-02-25T21:58:53.204-07:00",
+        "category": {
+          "name":"Suggestions",
+          "slug":"suggestions",
+          "email":"suggestions@example.com",
+          "channel":1
+        }
+      }
+    },
+    ...
+  ]
+}
+
+Optional Params
+filter with staff will show only staff messages and customer will show only customer messages.
+tag with string value (comma separated) will return messages belonging to conversations matching specific tags.
+origin with number value will return messages from a specific origin (see below note on origin values).
+page with any number will allow you to paginate through results. page_size and page_count are provided by the result.
+sent_by with a value matching a known user email will return only messages sent by that user.
+category with a string value will return messages from a specific Channel (internally called category) matching the slug value.
+start_date and end_date (ISO8601 format) will allow filtering of messages by creation date.
+include with the value original_body will return an additional original_body attribute that is the message's HTML, if present.
+Notes
+The visibility value can be the following values: 0 (Regular), 1 (Internal Note), or 2 (Collision Detected Message).
+The origin value denotes where the message originated:
+0 - Chat (native)
+1 - Email (email)
+2 - Twitter (twitter)
+3 - Facebook (facebook)
+6 - Classic Mode Chat (chat)
+7 - API (api)
+8 - Instagram (instagram)
+9 - SMS (sms)
+10 - Voice (voice)
+11 - Custom (custom)
+15 - WhatsApp (whatsapp)
+16 - Staff Outbound (staff)
+17 - Contact Form (form)
+19 - Instagram DM (instagram_dm)
+22 - TikTok (tiktok)
+The origin_id value specifies a unique identifier of the message. This will help prevent duplicates and identify the message that you are creating.
+The recipients array is available for email messages and lists users (both staff and customers) who received an explicit email notification about this message. Note this is not necessarily the set of users who have access to the message.
+The results are sorted by created_at in descending order.
+
+Join thousands of teams using Reamaze to impress customers. Find out how with a free account.
+
+Get Started - It's Free!
+NAVIGATION
+Pricing
+Sign Up
+Log In
+About
+Help
+DEVELOPER
+Developer Home
+Embed SDK
+Mobile SDK
+Custom Module SDK
+JSON API Reference
+OTHER LINKS
+Book a Demo
+Feature Update Blog
+Re:amaze Publication
+Re:amaze Case Studies
+Resources and Books
+Careers
+Terms of Service
+Privacy Policy
+Privacy Preferences
+Credits
+Compare Re:amaze
+INDUSTRIES
+Helpdesk for SaaS and Web Apps
+Live Chat for eCommerce
+Helpdesk for Education
+Live Chat for Travel and Hospitality
+INTEGRATIONS
+Re:amaze for Shopify
+Re:amaze for Bigcommerce
+Re:amaze for WordPress
+Re:amaze for Stripe
+Re:amaze for Slack
+Re:amaze for Jira
+Re:amaze for Aircall
+Re:amaze for Pipedrive
+Re:amaze for Zapier
+Re:amaze for JustCall
+Re:amaze for RingCentral
+ 
+All Re:amaze Integrations
+MOBILE
+Mobile App for iOS
+Mobile App for Android
+SOCIAL
+Reamaze on Facebook
+@reamaze on Twitter
+@reamaze on Instagram
+Reamaze on YouTube
+COMPANY
+
+Re:amaze is handcrafted with care in San Jose, California.
+
+Do not sell my personal information
+
+support@reamaze.com
+
+
+© 2026 Re:amaze

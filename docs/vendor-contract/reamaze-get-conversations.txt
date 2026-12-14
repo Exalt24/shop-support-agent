@@ -1,0 +1,201 @@
+SOURCE: https://www.reamaze.com/api/get_conversations
+SAVED: 2026-12-14 with a headless Chromium page read, navigation and footer menus left in (no other change)
+
+Explore Features Pricing Developer Integrations Product News Login Try Re:amaze Now
+REAMAZE DEVELOPER
+Back to Developer Home
+API REFERENCE
+GETTING STARTED
+Introduction
+ARTICLES
+Retrieving Articles
+Get Article
+Creating Articles
+Updating Articles
+CHANNELS
+Retrieving Channels
+Get Channel
+CONTACTS
+Retrieving Contacts
+Create Contacts
+Update Contacts
+Get Contact Identities
+Create Identities
+CONTACT NOTES
+Retrieving Notes
+Create Note
+Update a note
+Delete a note
+CONVERSATIONS
+Retrieving Conversations
+Get Conversation
+Creating Conversations
+Updating Conversations
+MESSAGES
+Retrieving Messages
+Creating Messages
+REPORTS
+Volume
+Response Time
+Staff
+Tags
+Channel Summary
+RESPONSE TEMPLATES
+Retrieving Response Templates
+Get Response Templates
+Creating Response Templates
+Updating Response Templates
+STAFF
+Retrieving Staff
+Create Staff User
+SATISFACTION RATINGS
+Retrieving Satisfaction Ratings
+STATUS PAGE
+Retrieving Incidents
+Get Incident
+Create Incident
+Update Incident
+Retrieving Systems
+GET /conversations
+
+Issuing a GET call to conversations will allow you to retrieve conversations for the Brand
+
+Example Request
+curl 'https://{brand}.reamaze.io/api/v1/conversations' \
+  -u {login-email}:{api-token} \
+  -H 'Accept: application/json'
+
+Example Response
+{
+  "page_size": 30,
+  "page_count": 1,
+  "total_count": 10,
+  "conversations": [
+    {
+      "subject": "Knock, knock?",
+      "slug": "knock-knock",
+      "status": 0,
+      "created_at": "2000-01-01T00:00:01.001-01:00",
+      "tag_list": ["joke"],
+      "message": {
+        "body": "Who's there?"
+      },
+      "last_customer_message": {
+        "body": "Insert joke here",
+        "created_at": "2000-01-01T01:00:01.001-01:00",
+      },
+      "author": {
+        "name": "bob",
+        "email": "bob@example.com"
+      },
+      "assignee": null,
+      "category": {
+        "name": "Support",
+        "slug": "support",
+        "email": "support@example.com",
+        "channel": 1
+      },
+      "followers": [{
+        "name": "bob",
+        "email": "bob@example.com"
+      }]
+    },
+    ...
+  ]
+}
+
+Optional Params
+
+By default, this API end point only returns unarchived conversations.
+
+filter with archived, open, unassigned, or all will show only Archived, Open, Unassigned or All conversations, respectively.
+for with a value matching a known user email will return only conversations relevant to that user. For example, for a customer user, this would be conversations visible to that customer.
+for_id with a value matching a known user id (from SSO) will return only conversations relevant to that customer user.
+sort with a value of updated will return conversations in descending order of last customer update. A value of changed will return conversations in descending order of any update or status change. The default sort order is by conversation create_at.
+tag with string value (comma separated) will return conversations matching specific tags.
+category with a string value will return conversations matching a specific Channel (internally called category) matching the slug value.
+data with a hash of key/value pairs (e.g. data[key]=value) will return conversations with data matching those key/value pairs.
+page with any number will allow you to paginate through results. page_size and page_count are provided by the result.
+start_date and end_date (ISO8601 format) will allow filtering of conversations by time of latest customer message.
+origin with an integer or string value will filter conversations by their origin (where they were created). You can use either the numeric value (e.g. origin=1 for Email) or the name (e.g. origin=email). See GET /messages for the full list of origin values.
+Notes
+The slug uniquely identifies a conversation.
+The category/channel value denotes the channel type. See GET /channels for the full list of channel values.
+The origin value denotes where conversation originated. Note this can be different from the channel, since conversations can be moved and both Reamaze.js and Email conversations go into Email channels. See GET /messages for the full list of origin values.
+The status value denotes the status of the conversation:
+0 - Open
+1 - Responded
+2 - Done
+3 - Spam
+4 - Archived
+5 - On Hold
+6 - Auto-Done
+7 - AI Agent Assigned
+8 - AI Agent Done
+9 - Spam (identified by AI)
+The followers array lists all users (staff and customers) who are involved in the conversation thread as either active participants or CC recipients.
+
+Join thousands of teams using Reamaze to impress customers. Find out how with a free account.
+
+Get Started - It's Free!
+NAVIGATION
+Pricing
+Sign Up
+Log In
+About
+Help
+DEVELOPER
+Developer Home
+Embed SDK
+Mobile SDK
+Custom Module SDK
+JSON API Reference
+OTHER LINKS
+Book a Demo
+Feature Update Blog
+Re:amaze Publication
+Re:amaze Case Studies
+Resources and Books
+Careers
+Terms of Service
+Privacy Policy
+Privacy Preferences
+Credits
+Compare Re:amaze
+INDUSTRIES
+Helpdesk for SaaS and Web Apps
+Live Chat for eCommerce
+Helpdesk for Education
+Live Chat for Travel and Hospitality
+INTEGRATIONS
+Re:amaze for Shopify
+Re:amaze for Bigcommerce
+Re:amaze for WordPress
+Re:amaze for Stripe
+Re:amaze for Slack
+Re:amaze for Jira
+Re:amaze for Aircall
+Re:amaze for Pipedrive
+Re:amaze for Zapier
+Re:amaze for JustCall
+Re:amaze for RingCentral
+ 
+All Re:amaze Integrations
+MOBILE
+Mobile App for iOS
+Mobile App for Android
+SOCIAL
+Reamaze on Facebook
+@reamaze on Twitter
+@reamaze on Instagram
+Reamaze on YouTube
+COMPANY
+
+Re:amaze is handcrafted with care in San Jose, California.
+
+Do not sell my personal information
+
+support@reamaze.com
+
+
+© 2026 Re:amaze

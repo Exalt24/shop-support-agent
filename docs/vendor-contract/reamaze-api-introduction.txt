@@ -1,0 +1,164 @@
+SOURCE: https://www.reamaze.com/api
+SAVED: 2026-12-14 with a headless Chromium page read, navigation and footer menus left in (no other change)
+
+Explore Features Pricing Developer Integrations Product News Login Try Re:amaze Now
+REAMAZE DEVELOPER
+Back to Developer Home
+API REFERENCE
+GETTING STARTED
+Introduction
+ARTICLES
+Retrieving Articles
+Get Article
+Creating Articles
+Updating Articles
+CHANNELS
+Retrieving Channels
+Get Channel
+CONTACTS
+Retrieving Contacts
+Create Contacts
+Update Contacts
+Get Contact Identities
+Create Identities
+CONTACT NOTES
+Retrieving Notes
+Create Note
+Update a note
+Delete a note
+CONVERSATIONS
+Retrieving Conversations
+Get Conversation
+Creating Conversations
+Updating Conversations
+MESSAGES
+Retrieving Messages
+Creating Messages
+REPORTS
+Volume
+Response Time
+Staff
+Tags
+Channel Summary
+RESPONSE TEMPLATES
+Retrieving Response Templates
+Get Response Templates
+Creating Response Templates
+Updating Response Templates
+STAFF
+Retrieving Staff
+Create Staff User
+SATISFACTION RATINGS
+Retrieving Satisfaction Ratings
+STATUS PAGE
+Retrieving Incidents
+Get Incident
+Create Incident
+Update Incident
+Retrieving Systems
+Re:amaze API Introduction
+
+Re:amaze provides an API for programmatic access to certain data. API access is provided in a REST-like interface exposing Re:amaze resources in a JSON format. JSONP is currently not supported.
+
+API Tokens
+
+API access comes with every Re:amaze account. Every user within an account has their own individual token. This allows the Re:amaze API to act on behalf of a specific user within your account.
+
+Getting your API Token
+Go to Settings within your Re:amaze account.
+Click "API Token" under Developer.
+Click to "Generate New Token" to generate a unique token.
+Basics
+Brand Scope
+
+API Requests are scoped by Brand, which is identified by the host of the API end point. Each Re:amaze account may contain one or more brands and each brand's host domain can be found from the Brand Settings Page.
+
+Authentication
+
+Re:amaze API access is available only through SSL/HTTPS. All authentication is performed via HTTP Basic Auth. Your HTTP header must either contain application/json as an Accept type or you must suffix the resource URL with .json.
+
+Setting up a sample request
+curl 'https://{brand}.reamaze.io/api/v1/conversations' \
+  -H 'Accept: application/json' -u {login-email}:{api-token}
+
+POST example
+curl 'https://{brand}.reamaze.io/api/v1/conversations' \
+  -u {login-email}:{api-token} \
+  -H 'Accept: application/json' \
+  -H 'Content-type: application/json' \
+  -X POST -d '{"conversation": {"subject": "foo", "category": "support", "message": {"body": "bar"}, "user": {"name": "bob", "email": "bob@example.com"}}}'
+
+Rate Limiting
+
+The Re:amaze API is rate limited to a certain number per minute per API Token. We reserve the right to adjust the rate limit for given endpoints in order to provide a high quality of service for all customers.
+
+Re:amaze will respond with a HTTP 429 Too Many Requests response code when the limit is reached.
+
+External Tools
+
+The Re:amaze API also gives you access to integrate Re:amaze with third party applications. You can build integrations yourself or you can a service like Zapier to automatically integrate Re:amaze with your favorite web applications.
+
+Join thousands of teams using Reamaze to impress customers. Find out how with a free account.
+
+Get Started - It's Free!
+NAVIGATION
+Pricing
+Sign Up
+Log In
+About
+Help
+DEVELOPER
+Developer Home
+Embed SDK
+Mobile SDK
+Custom Module SDK
+JSON API Reference
+OTHER LINKS
+Book a Demo
+Feature Update Blog
+Re:amaze Publication
+Re:amaze Case Studies
+Resources and Books
+Careers
+Terms of Service
+Privacy Policy
+Privacy Preferences
+Credits
+Compare Re:amaze
+INDUSTRIES
+Helpdesk for SaaS and Web Apps
+Live Chat for eCommerce
+Helpdesk for Education
+Live Chat for Travel and Hospitality
+INTEGRATIONS
+Re:amaze for Shopify
+Re:amaze for Bigcommerce
+Re:amaze for WordPress
+Re:amaze for Stripe
+Re:amaze for Slack
+Re:amaze for Jira
+Re:amaze for Aircall
+Re:amaze for Pipedrive
+Re:amaze for Zapier
+Re:amaze for JustCall
+Re:amaze for RingCentral
+ 
+All Re:amaze Integrations
+MOBILE
+Mobile App for iOS
+Mobile App for Android
+SOCIAL
+Reamaze on Facebook
+@reamaze on Twitter
+@reamaze on Instagram
+Reamaze on YouTube
+COMPANY
+
+Re:amaze is handcrafted with care in San Jose, California.
+
+Do not sell my personal information
+
+support@reamaze.com
+
+
+© 2026 Re:amaze

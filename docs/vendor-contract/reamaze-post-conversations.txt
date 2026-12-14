@@ -1,0 +1,152 @@
+SOURCE: https://www.reamaze.com/api/post_conversations
+SAVED: 2026-12-14 with a headless Chromium page read, navigation and footer menus left in (no other change)
+
+Explore Features Pricing Developer Integrations Product News Login Try Re:amaze Now
+REAMAZE DEVELOPER
+Back to Developer Home
+API REFERENCE
+GETTING STARTED
+Introduction
+ARTICLES
+Retrieving Articles
+Get Article
+Creating Articles
+Updating Articles
+CHANNELS
+Retrieving Channels
+Get Channel
+CONTACTS
+Retrieving Contacts
+Create Contacts
+Update Contacts
+Get Contact Identities
+Create Identities
+CONTACT NOTES
+Retrieving Notes
+Create Note
+Update a note
+Delete a note
+CONVERSATIONS
+Retrieving Conversations
+Get Conversation
+Creating Conversations
+Updating Conversations
+MESSAGES
+Retrieving Messages
+Creating Messages
+REPORTS
+Volume
+Response Time
+Staff
+Tags
+Channel Summary
+RESPONSE TEMPLATES
+Retrieving Response Templates
+Get Response Templates
+Creating Response Templates
+Updating Response Templates
+STAFF
+Retrieving Staff
+Create Staff User
+SATISFACTION RATINGS
+Retrieving Satisfaction Ratings
+STATUS PAGE
+Retrieving Incidents
+Get Incident
+Create Incident
+Update Incident
+Retrieving Systems
+POST /conversations
+
+Issuing a POST call to conversations will allow you to create new conversations on behalf of a customer. This is ideal for integrations like custom support forms.
+
+Example Request
+curl 'https://{brand}.reamaze.io/api/v1/conversations' \
+  -u {login-email}:{api-token} \
+  -H 'Accept: application/json' \
+  -H 'Content-type: application/json' \
+  -X POST -d '{"conversation": {"subject": "foo", "category": "support", "tag_list": ["tag1", "tag2"], "message": {"body": "bar", "recipients" : ["alice@example.com"]}, "user": {"name": "bob", "email": "bob@example.com", "data": {"custom_attribute": "custom data"}}}}'
+
+Response
+
+A successful request will return the JSON for the newly created conversation.
+
+A failed request will return an HTTP 422 Unprocessable Entity with the JSON body explaining the error.
+
+Notes
+The category attribute should be set to the slug of the Channel where this Conversation should be created. You can find your Channel ID values under Account IDs and Secret from within your account.
+You can optionally pass in a tag_list array of strings to tag the conversation.
+You can optionally pass in a status integer attribute to set the conversation status. Valid status values are enumerated in the Retrieving Conversations page. If status is set to 5 (On Hold), you can optionally pass in a hold_until attribute. hold_until should be an ISO 8601 DateTime string (e.g., "2024-07-15T09:00:00Z" or "2024-07-15T09:00:00+00:00").
+You can optionally pass in a data hash attribute as part of the conversation to pass in custom field attributes for the conversation.
+You can optionally pass in a message[recipients] array attribute as part of the conversation to pass in additional participants in the conversation. These participants will be automatically added as recipients in future correspondences within the thread.
+You can optionally pass in a message[suppress_notifications] boolean attribute with a value of true to prevent Reamaze from sending any email (or integration) notifications related to this message.
+You can optionally pass in a message[suppress_autoresolve] boolean attribute with a value of true to prevent Reamaze from marking the conversation as done when message[user] is a staff user.
+You can optionally pass in a message[suppress_surveys] attribute with a value of true to prevent Reamaze from sending a satisfaction survey. A date (YYYY-MM-DD ISO format) will suppress surveys before that date.
+You can optionally pass in a message[attachment] string attribute with a URL to attach a file to the message. The URL should specify a valid location where Reamaze can fetch the file. For multiple attachments, you can use message[attachments], passing in an array of strings.
+You can optionally pass in a conversation[user][data] hash attribute to set the customer's data attributes. They be set of key/value pairs to associate with the user, but can only be one level deep. It will display as Customer Data Attributes in Re:amaze. This will completely override any existing Customer Data Attributes on that user.
+You can optionally pass in a conversation[assignee] string attribute with a staff email address. The staff with the corresponding email address will be assigned to the conversation.
+
+Join thousands of teams using Reamaze to impress customers. Find out how with a free account.
+
+Get Started - It's Free!
+NAVIGATION
+Pricing
+Sign Up
+Log In
+About
+Help
+DEVELOPER
+Developer Home
+Embed SDK
+Mobile SDK
+Custom Module SDK
+JSON API Reference
+OTHER LINKS
+Book a Demo
+Feature Update Blog
+Re:amaze Publication
+Re:amaze Case Studies
+Resources and Books
+Careers
+Terms of Service
+Privacy Policy
+Privacy Preferences
+Credits
+Compare Re:amaze
+INDUSTRIES
+Helpdesk for SaaS and Web Apps
+Live Chat for eCommerce
+Helpdesk for Education
+Live Chat for Travel and Hospitality
+INTEGRATIONS
+Re:amaze for Shopify
+Re:amaze for Bigcommerce
+Re:amaze for WordPress
+Re:amaze for Stripe
+Re:amaze for Slack
+Re:amaze for Jira
+Re:amaze for Aircall
+Re:amaze for Pipedrive
+Re:amaze for Zapier
+Re:amaze for JustCall
+Re:amaze for RingCentral
+ 
+All Re:amaze Integrations
+MOBILE
+Mobile App for iOS
+Mobile App for Android
+SOCIAL
+Reamaze on Facebook
+@reamaze on Twitter
+@reamaze on Instagram
+Reamaze on YouTube
+COMPANY
+
+Re:amaze is handcrafted with care in San Jose, California.
+
+Do not sell my personal information
+
+support@reamaze.com
+
+
+© 2026 Re:amaze

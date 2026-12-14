@@ -1266,6 +1266,60 @@ MUTANTS = [
      'Zendesk: a ticket with no requester email is answered for the wrong customer'),
     ('agent/escalation.py', '(?:real |live |actual )?', '',
      'a customer who asks for "a real human" is answered by the bot (found by the Zendesk graded set)'),
+    ('agent/reamaze.py', '{"suppress_notifications": True, ', '{"suppress_notifications": False, ',
+     'Reamaze: a customer is emailed by every migrated message'),
+    ('agent/reamaze.py', '"suppress_autoresolve": True, ', '"suppress_autoresolve": False, ',
+     'Reamaze: a staff message marks the migrated conversation Done and statuses change'),
+    ('agent/reamaze.py', '{"filter": "all", **params}', '{**params}',
+     'Reamaze: archived conversations are silently left behind'),
+    ('agent/reamaze.py', 'return sorted(reversed(newest_first), key=lambda m: m.get("created_at") or "")', 'return newest_first',
+     'Reamaze: messages are written newest first, so the thread reads backwards'),
+    ('agent/reamaze.py', 'if page >= int(data.get("page_count") or 1):', 'if True:',
+     'Reamaze: only the first page of conversations or messages is copied'),
+    ('agent/reamaze.py', 'if total is not None and int(total) != len(out):', 'if False:',
+     'Reamaze: a list that changed or was cut short is trusted as complete'),
+    ('agent/reamaze.py', 'found = dst.find_by_tag(tag)', 'found = []',
+     'Reamaze: a second run copies every conversation again'),
+    ('agent/reamaze.py', 'while done < len(ids) and ids[done] in have:', 'while False:',
+     'Reamaze: a resumed conversation gets its first messages posted twice'),
+    ('agent/reamaze.py', 'if found is not None:', 'if False:',
+     'Reamaze: a write whose answer was lost is repeated and posts twice'),
+    ('agent/reamaze.py', 'raise MigrationRefused(plan.problems)', 'pass',
+     'Reamaze: a plan with an unmapped channel is run anyway'),
+    ('agent/reamaze.py', 'if e.status in (401, 403):', 'if False:',
+     'Reamaze: a wrong token fails every conversation one by one instead of stopping'),
+    ('agent/reamaze.py', 'if len(got) != len(sc.kept):', 'if False:',
+     'Reamaze: verify passes a copy that lost a message'),
+    ('agent/reamaze.py', 'if body_for(a, settings.date_footer) != (b.get("body") or ""):', 'if False:',
+     'Reamaze: verify passes a message whose text changed'),
+    ('agent/reamaze.py', 'kept = [m for m in msgs if m.get("visibility", 0) in COPIED_VISIBILITY]', 'kept = list(msgs)',
+     'Reamaze: system collision lines are copied as customer-visible messages'),
+    ('agent/reamaze.py', 'RETRY_STATUSES = (429, 500, 502, 503, 504)', 'RETRY_STATUSES = ()',
+     'Reamaze: a rate limit ends the copy of that conversation instead of waiting'),
+    ('agent/reamaze.py', 'if target not in dst_slugs:', 'if False:',
+     'Reamaze: conversations are written to a channel the target brand does not have'),
+    ('agent/reamaze.py', 'if any(i in have for i in ids[done:]):', 'if False:',
+     'Reamaze: a copy with a hole in its messages is filled in silently'),
+    ('agent/reamaze.py', 'for t in sorted(set(by_marker) - expected):', 'for t in ():',
+     'Reamaze: verify passes a copy that has no conversation behind it'),
+    ('agent/reamaze.py', 'if len(hits) > 1:', 'if False:',
+     'Reamaze: verify passes a conversation that was copied twice'),
+    ('agent/reamaze.py', 'elif a.get("visibility", 0) != b.get("visibility", 0):', 'elif False:',
+     'Reamaze: verify passes an internal note that became a public message'),
+    ('agent/reamaze.py', 'elif _user(a)["email"] != _user(b)["email"]:', 'elif False:',
+     'Reamaze: verify passes a message attributed to the wrong sender'),
+    ('agent/reamaze.py', 'if len(found) > 1:', 'if False:',
+     'Reamaze: two copies of one conversation are picked between at random'),
+    ('agent/reamaze.py', 'if url and url != dst.brand:', 'if False:',
+     'Reamaze: a channel that belongs to another brand is accepted as the target'),
+    ('agent/reamaze.py', 'if touched:', 'if True:',
+     'Reamaze: a rerun resets what the team changed in the target since'),
+    ('agent/reamaze.py', '{"origin_id": ids[i]} if ids[i] in', '{"origin_id": ids[i]} if False and ids[i] in',
+     'Reamaze: a message whose answer was lost is posted again'),
+    ('agent/reamaze.py', 'if (c.get("author") or {}).get("email") != sc.author.get("email"):', 'if False:',
+     'Reamaze: verify passes a conversation filed under another customer'),
+    ('agent/reamaze.py', 'return max(0.0, float((getattr(r, "headers", None) or {}).get("Retry-After")))', 'return fallback',
+     'Reamaze: a Retry-After header is ignored and the rate limit is hit harder'),
 ]
 
 
@@ -1285,6 +1339,8 @@ WHATSAPP_PREFIX = "WhatsApp: "
 WHATSAPP_TESTS = ["tests/test_whatsapp_lane.py"]
 NOTION_PREFIX = "Notion: "
 NOTION_TESTS = ["tests/test_notion_log.py"]
+REAMAZE_PREFIX = "Reamaze: "
+REAMAZE_TESTS = ["tests/test_reamaze_migrate.py"]
 ZENDESK_PREFIX = "Zendesk: "
 ZENDESK_TESTS = ["tests/test_zendesk_lane.py"]
 GCAL_PREFIX = "GCal: "
@@ -1294,7 +1350,7 @@ XAI_PREFIX = "xAI"
 XAI_TESTS = ["tests/test_xai_llm.py", "tests/test_xai_chat_path.py", "tests/test_xai_imagine.py"]
 XAI_IMAGINE_PREFIX = "xAI Imagine: "  # the image and video client has its own file, which is where its mutants go red first
 XAI_IMAGINE_TESTS = ["tests/test_xai_imagine.py"]
-TARGETED = {XAI_IMAGINE_PREFIX: XAI_IMAGINE_TESTS, XAI_PREFIX: XAI_TESTS, GCAL_PREFIX: GCAL_TESTS, CLAUDE_PREFIX: CLAUDE_TESTS, WATSONX_PREFIX: WATSONX_TESTS, DISCORD_PREFIX: DISCORD_TESTS, WHATSAPP_PREFIX: WHATSAPP_TESTS, NOTION_PREFIX: NOTION_TESTS, ZENDESK_PREFIX: ZENDESK_TESTS}
+TARGETED = {XAI_IMAGINE_PREFIX: XAI_IMAGINE_TESTS, XAI_PREFIX: XAI_TESTS, GCAL_PREFIX: GCAL_TESTS, CLAUDE_PREFIX: CLAUDE_TESTS, WATSONX_PREFIX: WATSONX_TESTS, DISCORD_PREFIX: DISCORD_TESTS, WHATSAPP_PREFIX: WHATSAPP_TESTS, NOTION_PREFIX: NOTION_TESTS, ZENDESK_PREFIX: ZENDESK_TESTS, REAMAZE_PREFIX: REAMAZE_TESTS}
 
 
 def targeted_files(consequence: str) -> list[str] | None:

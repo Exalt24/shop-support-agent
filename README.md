@@ -8,7 +8,7 @@
 
 A customer-support agent for a Shopify store. It looks up orders and products through the Admin GraphQL API. It answers from the store's own policy file. It hands anything it should not decide to a person. Built as a working proof of the first of the five agents in an e-commerce AI-agent brief: support.
 
-**Register: built, tested and run live against a Shopify development store with sample customers. It runs locally, on one platform (Shopify).** Enquiry routing, the Zendesk lane, the chat widget, the Zoho MCP server, the Zia client and the Claude API, watsonx.ai and xAI Grok providers are built and tested against stand-in servers. The servers are written from the vendors' saved documentation pages.
+**Register: built, tested and run live against a Shopify development store with sample customers. It runs locally, on one platform (Shopify).** Enquiry routing, the Zendesk lane, the Re:amaze brand to brand migration, the chat widget, the Zoho MCP server, the Zia client and the Claude API, watsonx.ai and xAI Grok providers are built and tested against stand-in servers. The servers are written from the vendors' saved documentation pages.
 
 ## What it does
 
@@ -24,7 +24,7 @@ A customer-support agent for a Shopify store. It looks up orders and products th
 ## Proof
 
 ```
-./.venv/Scripts/python.exe -m pytest tests -q              # 1789 tests, offline (scripted model, stand-in shop, Zoho, Discord, WhatsApp, Notion, Google Calendar, Zendesk, Claude API, IBM watsonx.ai and xAI; the widget tests drive Chromium and skip without it)
+./.venv/Scripts/python.exe -m pytest tests -q              # 1884 tests, offline (scripted model, stand-in shop, Zoho, Discord, WhatsApp, Notion, Google Calendar, Zendesk, Claude API, IBM watsonx.ai and xAI; the widget tests drive Chromium and skip without it)
 ./.venv/Scripts/python.exe tests/mutation_check.py         # 613 mutants: each guard broken on purpose
 ./.venv/Scripts/python.exe demo.py                         # nine messages, live store + live model
 ./.venv/Scripts/python.exe demo_memory.py                  # five turns with memory, live store + model + Postgres
@@ -88,6 +88,17 @@ The answer goes back as a private note, or as a public reply in `auto` mode for 
 ./.venv/Scripts/python.exe tests/mutation_check.py Zendesk                                      # 26 mutants, all caught
 ./.venv/Scripts/python.exe eval_zendesk_graded.py --live                                        # 26 tickets, a real model: 26 of 26 on the recorded run
 ```
+
+## Re:amaze brand to brand migration: every conversation and message copied through the API, safe to run again, then read back and checked (tested against a stand-in Re:amaze)
+
+Two Re:amaze brands are two hosts (https://{brand}.reamaze.io/api/v1), so a merge reads one brand and writes the other. python -m agent.reamaze plan reads both brands and writes nothing: it lists every conversation, message and status, and stops on a channel the target brand does not have. un copies each conversation with its tags, status, sender and internal notes, with notifications, auto resolve and surveys switched off on every write so no customer is emailed and no status moves. Each copy carries a marker tag and each message an origin_id, so a second run, or a run after a crash, finds its own work and writes nothing twice. erify reads the target back and names any conversation that is missing, doubled, in the wrong channel or brand, or different in text, order, sender, visibility or attachments. [Re:amaze migration](docs/reamaze-migration.md)
+
+```
+./.venv/Scripts/python.exe -m pytest tests/test_reamaze_migrate.py -q                     # 95 tests, 60 seeded random worlds with faults and a crash
+./.venv/Scripts/python.exe tests/mutation_check.py Reamaze                                # 27 mutants, all caught
+```
+
+**Scope and next steps.** Built and tested against a stand-in written from the saved Re:amaze API pages (docs/vendor-contract/reamaze-*.txt). Not run against a live Re:amaze account. The pages document no created_at on a write, so a copied message carries the migration time (--date-footer keeps the original time in the text). The limits are in [docs/reamaze-migration.md](docs/reamaze-migration.md).
 
 ## Appointment booking on Google Calendar (tested against a stand-in, run once for real)
 
