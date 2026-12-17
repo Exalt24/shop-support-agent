@@ -91,7 +91,7 @@ The answer goes back as a private note, or as a public reply in `auto` mode for 
 
 ## Re:amaze brand to brand migration: every conversation and message copied through the API, safe to run again, then read back and checked (tested against a stand-in Re:amaze)
 
-Two Re:amaze brands are two hosts (https://{brand}.reamaze.io/api/v1), so a merge reads one brand and writes the other. python -m agent.reamaze plan reads both brands and writes nothing: it lists every conversation, message and status, and stops on a channel the target brand does not have. un copies each conversation with its tags, status, sender and internal notes, with notifications, auto resolve and surveys switched off on every write so no customer is emailed and no status moves. Each copy carries a marker tag and each message an origin_id, so a second run, or a run after a crash, finds its own work and writes nothing twice. erify reads the target back and names any conversation that is missing, doubled, in the wrong channel or brand, or different in text, order, sender, visibility or attachments. [Re:amaze migration](docs/reamaze-migration.md)
+Two Re:amaze brands are two hosts (https://{brand}.reamaze.io/api/v1), so a merge reads one brand and writes the other. python -m agent.reamaze plan reads both brands and writes nothing: it lists every conversation, message and status, and stops on a channel the target brand does not have. un copies each conversation with its tags, status, sender and internal notes, with notifications, auto resolve and surveys switched off on every write, so the migration sends no email and every status stays as it was copied. Each copy carries a marker tag and each message an origin_id, so a second run, or a run after a crash, finds its own work and writes nothing twice. erify reads the target back and names any conversation that is missing, doubled, in the wrong channel or brand, or different in text, order, sender, visibility or attachments. [Re:amaze migration](docs/reamaze-migration.md)
 
 ```
 ./.venv/Scripts/python.exe -m pytest tests/test_reamaze_migrate.py -q                     # 95 tests, 60 seeded random worlds with faults and a crash
@@ -156,7 +156,7 @@ Limits:
 - WAHA is an unofficial gateway and WhatsApp can restrict a number linked through it. The mitigations and what Meta's official Groups API does and does not cover are in [docs/whatsapp-limits.md](docs/whatsapp-limits.md).
 - Waiting and task answers come from word rules, not understanding, so a request without a trigger word is missed.
 - ChatGPT was not tried with an account. The saved OpenAI pages describe OAuth 2.1 for a protected connector and this server takes a static bearer token, so ChatGPT needs an OAuth layer in front of it.
-- How far back WAHA can read history is not verified. Edits and deletions are not tracked.
+- The back-fill asks WAHA only for the window after the last message the receiver heard, and a new database imports only the days set in `WABRAIN_INITIAL_DAYS` (default 0), so it does not depend on how much history WAHA keeps. Edits and deletions are not tracked.
 
 ## The support console (login, roles, many stores)
 
