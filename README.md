@@ -24,7 +24,7 @@ A customer-support agent for a Shopify store. It looks up orders and products th
 ## Proof
 
 ```
-./.venv/Scripts/python.exe -m pytest tests -q              # 1884 tests, offline (scripted model, stand-in shop, Zoho, Discord, WhatsApp, Notion, Google Calendar, Zendesk, Claude API, IBM watsonx.ai and xAI; the widget tests drive Chromium and skip without it)
+./.venv/Scripts/python.exe -m pytest tests -q              # 2050 tests, offline (scripted model, stand-in shop, Zoho, Discord, WhatsApp, Notion, Google Calendar, Zendesk, Gorgias, Claude API, IBM watsonx.ai and xAI; the widget tests drive Chromium and skip without it)
 ./.venv/Scripts/python.exe tests/mutation_check.py         # 613 mutants: each guard broken on purpose
 ./.venv/Scripts/python.exe demo.py                         # nine messages, live store + live model
 ./.venv/Scripts/python.exe demo_memory.py                  # five turns with memory, live store + model + Postgres
@@ -87,6 +87,14 @@ The answer goes back as a private note, or as a public reply in `auto` mode for 
 ./.venv/Scripts/python.exe -m pytest tests/test_zendesk_lane.py tests/test_zendesk_graded.py -q   # 167 tests, 120 seeded random worlds
 ./.venv/Scripts/python.exe tests/mutation_check.py Zendesk                                      # 26 mutants, all caught
 ./.venv/Scripts/python.exe eval_zendesk_graded.py --live                                        # 26 tickets, a real model: 26 of 26 on the recorded run
+```
+
+## Gorgias client: tickets read page by page, a private note or a reply added (tested against a stand-in)
+
+`agent/gorgias.py` reads tickets with cursor paging, adds an internal note a person can check, or sends an email reply. It waits out a rate limit and never repeats a write that may have landed. Written from Gorgias's public API pages and tested against a stand-in, never a live Gorgias account. It is a client library and is not wired into `serve.py`.
+
+```powershell
+./.venv/Scripts/python.exe -m pytest tests/test_gorgias.py -q   # 166 tests, 150 of them seeded random fault runs
 ```
 
 ## Re:amaze brand to brand migration: every conversation and message copied through the API, safe to run again, then read back and checked (tested against a stand-in Re:amaze)
