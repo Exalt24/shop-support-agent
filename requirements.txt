@@ -6,7 +6,7 @@ psycopg[binary,pool]>=3.3.10
 bcrypt>=5.1.0
 itsdangerous>=2.2
 cryptography>=51.0.1
-playwright>=1.66.0
+playwright>=1.66.1
 mcp>=2.3
 jsonschema>=4.26.0
 tzdata>=2026.6; sys_platform == "win32"
