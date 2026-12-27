@@ -656,7 +656,7 @@ MUTANTS = [
      "watsonx: WATSONX_MODEL_ID never reaches the client"),
     ("agent/llm.py", 'WatsonxLLM(settings.watsonx_key, settings.watsonx_project_id,', 'WatsonxLLM(settings.watsonx_key, "",',
      "watsonx: the project id never reaches the client"),
-    ("agent/config.py", 'LLM_PROVIDERS = ("groq", "anthropic", "watsonx")', 'LLM_PROVIDERS = ("groq", "anthropic")',
+    ("agent/config.py", 'LLM_PROVIDERS = ("groq", "anthropic", "watsonx", "xai")', 'LLM_PROVIDERS = ("groq", "anthropic", "xai")',
      "watsonx: LLM_PROVIDER=watsonx is refused at start"),
     ("agent/config.py", '"watsonx": (("WATSONX_API_KEY", llm["watsonx_key"]), ("WATSONX_PROJECT_ID", llm["watsonx_project_id"]))', '"watsonx": (("WATSONX_API_KEY", llm["watsonx_key"]),)',
      "watsonx: a missing project id is not noticed at start"),
@@ -1373,7 +1373,7 @@ def run_suite(targeted: list[str] | None = None) -> tuple[str, str]:
         outcome, out = run_pytest(targeted)
         if outcome != "green":
             return outcome, out
-    outcome, out = run_pytest(["tests", *["--ignore=" + f for f in SLOW]])
+    outcome, out = run_pytest(["tests", "--ignore=tests/test_mutation_anchors.py", *["--ignore=" + f for f in SLOW]])
     if outcome != "green":
         return outcome, out
     return run_pytest(SLOW)
@@ -1392,7 +1392,7 @@ def main() -> int:
         ran += 1
         path = ROOT / rel
         original = path.read_bytes()
-        text = original.decode("utf-8")
+        text = original.decode("utf-8").replace("\r\n", "\n")  # a Windows checkout with CRLF must not hide an anchor; the file is put back byte-exact below
         if text.count(old) != 1:
             print("FAIL  %s: anchor %r found %d times, expected exactly 1" % (rel, old, text.count(old)))
             return 2
