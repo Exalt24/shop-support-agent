@@ -21,7 +21,12 @@ if ($Stop) {
     Write-Host "stopped"; exit 0
 }
 
-docker start support-console-pg | Out-Null
+# The machine's Docker clean-up removes this container between calls, so create it when it is gone (the data is reseeded below anyway).
+if (-not (docker ps -a --filter "name=^support-console-pg$" --format "{{.Names}}")) {
+    docker run -d --name support-console-pg -e POSTGRES_PASSWORD=localsuper -e POSTGRES_DB=console -p 54931:5432 postgres:17 | Out-Null
+} else {
+    docker start support-console-pg | Out-Null
+}
 for ($i = 0; $i -lt 30; $i++) {
     if ((docker exec support-console-pg pg_isready -U postgres 2>$null) -match "accepting") { break }
     Start-Sleep -Seconds 1
