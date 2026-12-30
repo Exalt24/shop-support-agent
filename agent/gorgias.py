@@ -88,6 +88,10 @@ class GorgiasClient:
             params["cursor"] = cursor
         raise GorgiasError("too many pages")
 
+    def ticket(self, ticket_id: int) -> dict:
+        """One ticket with its messages; the list leaves them out."""
+        return self._call("GET", f"/tickets/{int(ticket_id)}")
+
     def reply(self, ticket_id: int, text: str, *, from_email: str, to_email: str, subject: str = "") -> dict:
         """Send an email reply to the customer."""
         source = {"type": "email", "from": {"address": from_email}, "to": [{"address": to_email}]}

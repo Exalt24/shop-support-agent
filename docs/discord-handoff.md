@@ -35,4 +35,4 @@ The random-world test builds 40 seeded worlds of tickets, posts with 429, 5xx, d
 
 ## Limits
 
-One process: the ledger of posted tickets and the ticket states are in memory. One channel. Take and Resolve only. The post is not wired into `serve.py` yet.
+One process: the ledger of posted tickets and the ticket states are in memory. One channel. Take and Resolve only. `serve.py` posts when `DISCORD_BOT_TOKEN` and `DISCORD_CHANNEL_ID` are set and answers clicks at `/discord/interactions` when `DISCORD_PUBLIC_KEY` is set too (`agent/handoff.py`).

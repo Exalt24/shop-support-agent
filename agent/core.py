@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from typing import Callable
 
 from .audit import AuditLog, mask_email
 from .enquiry import EnquiryDesk, EnquiryInfo
@@ -70,10 +71,12 @@ class Result:
 
 class SupportAgent:
     def __init__(self, llm: LLM, shop: Shop, policy: list[PolicySection], audit: AuditLog | None = None,
-                 memory: MemoryStore | None = None, enquiry: EnquiryDesk | None = None, booking: BookingChat | None = None):
+                 memory: MemoryStore | None = None, enquiry: EnquiryDesk | None = None, booking: BookingChat | None = None,
+                 handoff: Callable[[Result, str, str], None] | None = None):
         self._llm, self._shop, self._policy, self._audit, self._memory = llm, shop, policy, audit, memory
         self._enquiry = enquiry  # None: the agent behaves exactly as it did before enquiry routing existed
         self._booking = booking  # None: no appointment booking; a Google Calendar desk adds the booking conversation
+        self._handoff = handoff  # None: an escalation is only answered and audited; agent/handoff.py opens the staff ticket
 
     def attach_memory(self, memory: MemoryStore | None) -> None:
         """Memory is per request (it carries the tenant and the staff member), so the console attaches it per turn."""
@@ -87,6 +90,11 @@ class SupportAgent:
             self._capture_lead(res, email, conversation_id)
         except Exception as e:  # the lead is a convenience for the team: whatever goes wrong, the reply is already final
             res.steps.append("lead capture error: %s (the reply is unchanged)" % type(e).__name__)
+        if self._handoff and res.action == "escalated":
+            try:
+                self._handoff(res, conversation_id or email, message)
+            except Exception as e:  # the customer already has the holding reply; a ticket that failed to open is recorded
+                res.steps.append("handoff error: %s (the reply is unchanged)" % type(e).__name__)
         if self._audit:
             record = {
                 "customer": mask_email(email), "message_chars": len(message), "intent": res.intent,

@@ -1,6 +1,6 @@
 # Notion ticket log
 
-**Register: built and tested against a stand-in.** The Notion API is an in-process stand-in (`agent/notion_fake.py`) written from the pages saved in `docs/vendor-contract/notion-api-*.txt`. The code has not been run against a live workspace. The saved create-a-page page shows the SDK call and not the URL, so `POST /v1/pages` is the endpoint that call wraps, and a live run confirms it along with the property names of the real data source.
+**Register: built and tested against a stand-in.** The Notion API is an in-process stand-in (`agent/notion_fake.py`) written from the pages saved in `docs/vendor-contract/notion-api-*.txt`. A live run on 2026-12-30 (docs/test-runs/2026-12-30-live-lanes.txt) confirmed `POST /v1/pages`, the query filter and the status patch on a real data source.
 
 ## The flow
 
@@ -34,4 +34,4 @@ The random-world test builds 40 seeded worlds with several processes sharing one
 
 ## Limits
 
-Properties are the five in `agent/notion_fake.py` (`Ticket`, `Queue`, `Reason`, `Intent`, `Status`), so a real data source needs the same names. One query page, no pagination. Not wired into `serve.py` yet.
+Properties are the five in `agent/notion_fake.py` (`Ticket`, `Queue`, `Reason`, `Intent`, `Status`), so a real data source needs the same names. One query page, no pagination. `serve.py` writes the row when `NOTION_TOKEN` and `NOTION_DATA_SOURCE_ID` are set (`agent/handoff.py`).

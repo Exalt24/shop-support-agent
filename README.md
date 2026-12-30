@@ -24,7 +24,7 @@ A customer-support agent for a Shopify store. It looks up orders and products th
 ## Proof
 
 ```
-./.venv/Scripts/python.exe -m pytest tests -q              # 2053 tests, offline (scripted model, stand-in shop, Zoho, Discord, WhatsApp, Notion, Google Calendar, Zendesk, Gorgias, Claude API, IBM watsonx.ai and xAI; the widget tests drive Chromium and skip without it)
+./.venv/Scripts/python.exe -m pytest tests -q              # 2184 tests, offline (scripted model, stand-in shop, Zoho, Discord, WhatsApp, Notion, Google Calendar, Zendesk, Gorgias, Claude API, IBM watsonx.ai and xAI; the widget tests drive Chromium and skip without it)
 ./.venv/Scripts/python.exe tests/mutation_check.py         # 640 mutants: each guard broken on purpose
 ./.venv/Scripts/python.exe demo.py                         # nine messages, live store + live model
 ./.venv/Scripts/python.exe demo_memory.py                  # five turns with memory, live store + model + Postgres
@@ -59,7 +59,7 @@ It works for a sales site as well as a shop. The agent sorts each enquiry and ro
 
 - **Widget.** One script tag (`data-site`) and vanilla JavaScript in a Shadow DOM, served by `serve.py` for several websites. Each site is a tenant with its own theme, origins, routing table and Zoho settings. Guards (per-origin CORS, signed conversation ids, rate limits, text-only rendering) and the Chromium tests at 1280 and 360 pixels are in [docs/chat-widget.md](docs/chat-widget.md)
 - **MCP server.** Five tools over the lead desk and the Zoho client, on the official `mcp` SDK over stdio. Strict schemas, credentials from the environment only, every write takes `confirm` and an idempotency key. [docs/zoho-mcp.md](docs/zoho-mcp.md)
-- **Zia Agents client.** A small client and stand-in, built from the saved pages. Nothing else is guessed.
+- **Zia Agents client.** A small client and stand-in, built from the saved pages. Nothing else is guessed. With the `ZIA_*` variables set, the MCP server offers it as a sixth tool, `zia_ask_agent`. It has not run against a live Zia agent.
 
 ```
 ./.venv/Scripts/python.exe -m pytest tests/test_widget_browser.py tests/test_mcp_stdio.py -q   # Chromium and a child process
@@ -68,7 +68,7 @@ It works for a sales site as well as a shop. The agent sorts each enquiry and ro
 
 **Scope and next steps.** Tested against stand-in Zoho and Zia servers and the two demo sites. The limits are in [docs/chat-widget.md](docs/chat-widget.md).
 
-## WhatsApp, Discord and Notion lanes: a customer message in, a staff ticket out (tested against stand-ins)
+## WhatsApp, Discord and Notion lanes: a customer message in, a staff ticket out
 
 A WhatsApp message reaches the agent and the reply goes back. An escalated turn posts one staff message in Discord with Take and Resolve buttons and one row in a Notion ticket log, and a click moves the row's status. Each answers a retried delivery once and keeps customer words and contact details out of logs and the staff channel. [WhatsApp](docs/whatsapp-lane.md), [Discord](docs/discord-handoff.md), [Notion](docs/notion-log.md)
 
@@ -77,7 +77,9 @@ A WhatsApp message reaches the agent and the reply goes back. An escalated turn 
 ./.venv/Scripts/python.exe tests/mutation_check.py Notion                                                                   # 14 mutants (WhatsApp 17, Discord 19), all caught
 ```
 
-**Scope and next steps.** Tested against stand-ins written from the saved vendor pages. Next: a live run of each. Not wired into `serve.py`.
+`serve.py` turns these on from the environment: every escalation from any front (HTTP, widget, WhatsApp, Gorgias) opens the ticket, button clicks arrive at `/discord/interactions` and Meta's webhook at `/whatsapp/webhook`.
+
+**Scope and next steps.** The Notion log ran live through the server: a repeated escalation made one row and a signed click moved it to Taken ([record](docs/test-runs/2026-12-30-live-lanes.txt)). Discord and WhatsApp are tested against stand-ins written from the saved vendor pages: no Discord server or Meta business number is connected.
 
 ## Zendesk lane: a signed ticket webhook in, a private draft or a public reply out, under a daily spend cap (tested against a stand-in Zendesk)
 
@@ -89,12 +91,12 @@ The answer goes back as a private note, or as a public reply in `auto` mode for 
 ./.venv/Scripts/python.exe eval_zendesk_graded.py --live                                        # 26 tickets, a real model: 26 of 26 on the recorded run
 ```
 
-## Gorgias client: tickets read page by page, a private note or a reply added (tested against a stand-in)
+## Gorgias lane: a drafted answer as an internal note on every waiting ticket
 
-`agent/gorgias.py` reads tickets with cursor paging, adds an internal note a person can check, or sends an email reply. It waits out a rate limit and never repeats a write that may have landed. Written from Gorgias's public API pages and tested against a stand-in, never a live Gorgias account. It is a client library and is not wired into `serve.py`.
+`python -m agent.gorgias_lane` reads the open tickets, runs the agent on each customer message that nothing has answered, and writes the answer as an internal note a person checks and sends. A note names the message it answers, so a second run adds nothing. The client under it waits out a rate limit and never repeats a write that may have landed. It ran on a Gorgias trial helpdesk against the development store: 3 notes on the first run, none on the second ([record](docs/test-runs/2026-12-30-live-lanes.txt)).
 
 ```powershell
-./.venv/Scripts/python.exe -m pytest tests/test_gorgias.py -q   # 166 tests, 150 of them seeded random fault runs
+./.venv/Scripts/python.exe -m pytest tests/test_gorgias.py tests/test_gorgias_lane.py -q   # 290 tests, 270 of them seeded random fault runs
 ```
 
 ## Re:amaze brand to brand migration: every conversation and message copied through the API, safe to run again, then read back and checked (tested against a stand-in Re:amaze)

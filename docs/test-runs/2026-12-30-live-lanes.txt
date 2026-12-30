@@ -1,0 +1,19 @@
+Live runs, 2026-12-30. Model: Groq. Shop: a Shopify development store with sample customers.
+
+1. Gorgias lane on a Gorgias trial helpdesk (python -m agent.gorgias_lane). Two test tickets were opened through the API as
+   incoming messages from a sample customer; nothing is emailed by that, and the lane writes internal notes only.
+     ticket 115386041 "Where is my order": note drafted with the order's real state (paid, not yet shipped) from Shopify
+     ticket 115386044 "Charged twice":     note says a person is needed (payment dispute) and suggests the holding reply
+     ticket 115385486 (the helpdesk's own welcome ticket): needs a person (out of scope)
+     first run:  open 3, drafted 3, failed 0
+     second run: open 3, drafted 0, failed 0
+
+2. Escalation to a Notion ticket log, through the running server (uvicorn serve:app), one private test database.
+     POST /support twice with the same chargeback message: action escalated (model flagged: chargeback)
+     audit: notion created, then notion duplicate
+     rows after two identical requests: [('support', 'model flagged: chargeback', 'Open')]
+     POST /discord/interactions with a Take click signed by a key made for this run: answered type 7
+     rows after the click: [('support', 'model flagged: chargeback', 'Taken')]
+
+Not run live: Discord (no server or bot channel exists; the post was sent with a made-up token and Discord answered 401, which
+the audit recorded as refused while the Notion row was still written), WhatsApp (no Meta business app and number), Zia.

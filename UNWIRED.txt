@@ -1,0 +1,2 @@
+# Modules nothing runs, each with the outside blocker that keeps it so.
+agent/xai_imagine.py | blocked: xAI charges for every image and video and no xAI key is held, and a support agent has no picture to make

@@ -43,6 +43,9 @@ jobs:
       # The engine and the console suites run as two commands: their two conftest.py files collide in one run.
       - name: Engine tests (scripted model, fake shop, fake Zoho)
         run: python -m pytest tests -q
+      # n8n/workflow.json is written by a script; a hand edit or a stale file fails here.
+      - name: The n8n workflow matches its builder
+        run: python n8n/build_workflow.py && git diff --exit-code n8n/workflow.json
       # The widget tests again, named, with SHOP_SUPPORT_REQUIRE_BROWSER set so a missing Chromium FAILS here instead of skipping.
       - name: Chat widget on two demo sites (real Chromium, real server, fake Zoho)
         env:

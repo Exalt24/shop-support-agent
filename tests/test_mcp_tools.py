@@ -421,3 +421,30 @@ def test_the_call_budget_answers_slow_down_with_a_wait_and_frees_up_with_time():
     assert r.write("crm_add_note", lead_id="1001", content="hi").data["error"] == "slow_down" and len(r.http.calls) == before
     now["t"] = 61
     assert r.call("crm_list_owner_queues").is_error is False
+
+
+def test_a_zia_agent_adds_one_guarded_tool_and_its_answer_comes_back_as_data():
+    from agent.zia_agent import AgentAnswer, ZiaError
+
+    class Zia:
+        def __init__(self):
+            self.asked, self.fail = [], False
+
+        def query(self, query, system_args=None, **kw):
+            if self.fail:
+                raise ZiaError("down", code="HTTP_500")
+            self.asked.append(query)
+            return AgentAnswer("three open quotes")
+
+    base = rig().box
+    zia = Zia()
+    box = ToolBox(base._crm, base._capture, base._routes, zia=zia)
+    assert [t["name"] for t in box.listing()][-1] == "zia_ask_agent" and len(box.listing()) == 6
+    ask = {"query": "how many quotes are open", "confirm": False, "idempotency_key": "abcdefgh1"}
+    assert box.call("zia_ask_agent", ask).data["executed"] is False and zia.asked == []
+    done = box.call("zia_ask_agent", {**ask, "confirm": True})
+    again = box.call("zia_ask_agent", {**ask, "confirm": True})
+    assert done.data["answer"] == "three open quotes" and again.data["replayed"] is True and len(zia.asked) == 1
+    zia.fail = True
+    failed = box.call("zia_ask_agent", {**ask, "confirm": True, "idempotency_key": "abcdefgh2"})
+    assert failed.is_error and failed.data["error"] == "agent_error"

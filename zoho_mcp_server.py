@@ -4,6 +4,8 @@
 
 Tools (agent/mcp_tools.py holds the rules and their tests): crm_find_lead_by_email, crm_create_lead, crm_add_note,
 crm_create_followup_task, crm_list_owner_queues. The three that write need `confirm: true` and an `idempotency_key`.
+With ZIA_AGENT_ID and the other ZIA_* variables set (agent/zia_agent.py) a sixth tool, zia_ask_agent, puts a question to a
+deployed Zia agent under the same two arguments.
 
 Credentials come from the environment when the server starts and from nowhere else: no tool takes a token or a secret as an
 argument. A missing variable ends the process with a message on stderr that names the variable (never a value) and exit
@@ -32,6 +34,7 @@ from agent.enquiry import ROUTES, routes_with_queues
 from agent.leads import LeadCapture, rules_from_env
 from agent.mcp_tools import ToolBox
 from agent.tenants import TenantRegistry, zoho_settings_for
+from agent.zia_agent import ZiaAgentClient, ZiaSettings
 from agent.zoho_crm import Transport, ZohoCrmClient, ZohoSettings
 
 SERVER_NAME = "shop-support-zoho"
@@ -54,8 +57,9 @@ def build_toolbox(env: Mapping[str, str] | None = None, transport: Transport | N
     else:
         settings, routes, rules, name = ZohoSettings.from_env(env), ROUTES, rules_from_env(dict(env)), env.get("SUPPORT_TENANT") or "default"
     crm = ZohoCrmClient(settings, transport)
+    zia = ZiaAgentClient(ZiaSettings.from_env(env), transport) if env.get("ZIA_AGENT_ID") else None
     return ToolBox(crm, LeadCapture(crm, tenant=name, assignment_rules=rules, today=today, routes=routes), routes,
-                   assignment_rules=rules, today=today)
+                   assignment_rules=rules, today=today, zia=zia)
 
 
 def make_server(box: ToolBox) -> Server:

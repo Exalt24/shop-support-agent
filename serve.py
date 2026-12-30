@@ -14,6 +14,11 @@ The model is Groq unless LLM_PROVIDER=anthropic, which uses the Claude API (ANTH
 README.md, "Claude API provider"), or LLM_PROVIDER=watsonx, which uses IBM watsonx.ai (WATSONX_API_KEY and WATSONX_PROJECT_ID;
 see docs/watsonx.md), or LLM_PROVIDER=xai, which uses xAI's Grok (XAI_API_KEY; see docs/xai-grok.md).
 
+An escalated turn opens a staff ticket when NOTION_TOKEN and NOTION_DATA_SOURCE_ID (docs/notion-log.md) or DISCORD_BOT_TOKEN
+and DISCORD_CHANNEL_ID (docs/discord-handoff.md) are set; with DISCORD_PUBLIC_KEY the buttons answer at POST /discord/interactions.
+With WHATSAPP_APP_SECRET, WHATSAPP_VERIFY_TOKEN, WHATSAPP_PHONE_NUMBER_ID and WHATSAPP_ACCESS_TOKEN set, Meta's webhook is
+served at /whatsapp/webhook (docs/whatsapp-lane.md).
+
 If SUPPORT_AGENT_KEY is set, requests must carry it in X-Agent-Key. The agent reads orders, so the
 endpoint is not left open by default on any machine that sets a key.
 """
@@ -24,7 +29,9 @@ from datetime import date
 from pathlib import Path
 from typing import Callable, Mapping
 
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi.responses import JSONResponse, PlainTextResponse
+from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 from agent.audit import AuditLog
@@ -32,11 +39,13 @@ from agent.chat_api import ChatBackend
 from agent.chat_guard import ConversationSigner
 from agent.config import load_settings
 from agent.core import SupportAgent
+from agent.handoff import Handoffs, handoffs_from_env
 from agent.leads import desk_from_env
 from agent.llm import build_llm
 from agent.policy import load_policy
 from agent.shopify import ShopifyAdmin
 from agent.tenants import TenantRegistry, desk_for, zoho_settings_for
+from agent.whatsapp_lane import WhatsAppDesk
 from agent.zoho_crm import ZohoCrmClient
 
 HERE = Path(__file__).resolve().parent
@@ -48,13 +57,29 @@ class SupportRequest(BaseModel):
     conversation_id: str | None = Field(default=None, max_length=100)  # lets a lead dialogue span turns; without it the email is the key
 
 
-def build_default_agent() -> SupportAgent:
+WHATSAPP_VARS = ("WHATSAPP_APP_SECRET", "WHATSAPP_VERIFY_TOKEN", "WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_ACCESS_TOKEN")
+
+
+def build_default_agent(handoff: Handoffs | None = None) -> SupportAgent:
     s = load_settings()
     return SupportAgent(build_llm(s), ShopifyAdmin(s), load_policy(HERE / "policy.md"),
-                        AuditLog(HERE / "logs" / "audit.jsonl"), enquiry=desk_from_env())
+                        AuditLog(HERE / "logs" / "audit.jsonl"), enquiry=desk_from_env(), handoff=handoff)
 
 
-def chat_from_env(env: Mapping[str, str] | None = None) -> ChatBackend | None:
+def whatsapp_from_env(env: Mapping[str, str], agent: Callable[[], SupportAgent], audit=lambda record: None) -> WhatsAppDesk | None:
+    """None unless all four variables are set; some of them stops the start with what is missing. A WhatsApp sender has no
+    email, so the agent answers what needs none and asks for the rest; an escalation opens a ticket like any other."""
+    missing = [n for n in WHATSAPP_VARS if not env.get(n)]
+    if len(missing) == len(WHATSAPP_VARS):
+        return None
+    if missing:
+        raise RuntimeError("WhatsApp needs %s as well" % ", ".join(missing))
+    return WhatsAppDesk(app_secret=env["WHATSAPP_APP_SECRET"], verify_token=env["WHATSAPP_VERIFY_TOKEN"],
+                        phone_number_id=env["WHATSAPP_PHONE_NUMBER_ID"], access_token=env["WHATSAPP_ACCESS_TOKEN"],
+                        responder=lambda text, conversation: agent().handle(text, "", conversation), audit=audit)
+
+
+def chat_from_env(env: Mapping[str, str] | None = None, handoff: Handoffs | None = None) -> ChatBackend | None:
     """The widget backend: None unless CHAT_TENANTS_FILE is set, so a deployment without it serves exactly what it did before.
     The model, the shop and the policy are shared; each tenant gets its own lead desk (routing table, Zoho settings)."""
     env = os.environ if env is None else env
@@ -70,12 +95,13 @@ def chat_from_env(env: Mapping[str, str] | None = None) -> ChatBackend | None:
     # Credentials for every tenant are read now, so a missing variable stops the server at start and not on a visitor's first lead.
     crms = {t.id: ZohoCrmClient(zoho_settings_for(t, env)) for t in registry.tenants}
     return ChatBackend(registry, ConversationSigner(key.encode("utf-8")),
-                       lambda t: SupportAgent(llm, shop, policy, audit, None, desk_for(t, crms[t.id], date.today)),
+                       lambda t: SupportAgent(llm, shop, policy, audit, None, desk_for(t, crms[t.id], date.today), handoff=handoff),
                        trust_proxy=env.get("CHAT_TRUST_PROXY") == "1")
 
 
-def create_app(agent_factory: Callable[[], SupportAgent] = build_default_agent, api_key: str | None = None,
-               chat: ChatBackend | None = None) -> FastAPI:
+def create_app(agent_factory: Callable[[], SupportAgent] | None = None, api_key: str | None = None,
+               chat: ChatBackend | None = None, handoffs: Handoffs | None = None,
+               whatsapp_env: Mapping[str, str] | None = None) -> FastAPI:
     app = FastAPI(title="shop-support-agent")
     if chat:
         chat.mount(app)
@@ -84,8 +110,26 @@ def create_app(agent_factory: Callable[[], SupportAgent] = build_default_agent, 
 
     def agent() -> SupportAgent:
         if "agent" not in state:
-            state["agent"] = agent_factory()
+            state["agent"] = agent_factory() if agent_factory else build_default_agent(handoffs)
         return state["agent"]
+
+    whatsapp = whatsapp_from_env(whatsapp_env or {}, agent)
+    if whatsapp:
+        @app.get("/whatsapp/webhook")
+        def whatsapp_verify(request: Request):
+            status, challenge = whatsapp.handshake(request.query_params)
+            return PlainTextResponse(challenge, status_code=status)
+
+        @app.post("/whatsapp/webhook")
+        async def whatsapp_receive(request: Request):
+            status, body = await run_in_threadpool(whatsapp.receive, request.headers, await request.body())
+            return JSONResponse(body, status_code=status)
+
+    if handoffs and handoffs.desk:
+        @app.post("/discord/interactions")
+        async def discord_interaction(request: Request):
+            status, body = handoffs.desk.handle(request.headers, await request.body())
+            return JSONResponse(body, status_code=status)
 
     @app.get("/health")
     def health() -> dict:
@@ -106,4 +150,5 @@ def create_app(agent_factory: Callable[[], SupportAgent] = build_default_agent, 
     return app
 
 
-app = create_app(chat=chat_from_env())
+_handoffs = handoffs_from_env(os.environ, AuditLog(HERE / "logs" / "audit.jsonl").write)
+app = create_app(chat=chat_from_env(handoff=_handoffs), handoffs=_handoffs, whatsapp_env=os.environ)

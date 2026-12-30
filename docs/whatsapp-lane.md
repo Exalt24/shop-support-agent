@@ -34,4 +34,4 @@ The random-world test builds 40 seeded worlds with forged and valid notification
 
 ## Limits
 
-One process: the set of handled message ids (the last 5,000) and the Discord ledger are in memory. Text messages only; any other type gets one fixed reply. No templates, so a reply outside the 24 hour window is not attempted. Not wired into `serve.py` yet.
+One process: the set of handled message ids (the last 5,000) and the Discord ledger are in memory. Text messages only; any other type gets one fixed reply. No templates, so a reply outside the 24 hour window is not attempted. `serve.py` serves it at `/whatsapp/webhook` when the four `WHATSAPP_*` variables are set.
