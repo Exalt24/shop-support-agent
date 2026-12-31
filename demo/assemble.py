@@ -148,7 +148,7 @@ def main():
              "MarginV=12,Bold=1,Alignment=2")
     filt.append(f"[0:v]pad={W}:{H+BAR}:0:0:black,"
                 f"subtitles=subs.srt:force_style='{style}',"
-                f"fade=t=in:st=0:d=0.5,fade=t=out:st={cutdur-0.6:.2f}:d=0.5[vout]")
+                f"fade=t=out:st={cutdur-0.6:.2f}:d=0.5[vout]")
     print("mux")
     sh(["ffmpeg", "-y", "-v", "error", *ins, "-filter_complex", ";".join(filt),
         "-map", "[vout]", "-map", "[aout]", "-c:v", "libx264", "-crf", "20",
