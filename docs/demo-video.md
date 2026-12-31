@@ -9,3 +9,5 @@ node demo/record.mjs && python demo/assemble.py && python demo/frames.py mark
 ```
 
 The narration is Daniel's own voice, cloned and generated. The recording touches only the local app and the development store, and `record.mjs` refuses a non-local URL.
+
+Before recording, check that the store still returns order #1019. Shopify's Admin API only reads orders from the last 60 days without the `read_all_orders` scope, so an older sample order shows as "No order with that number" and the recording stops at the order panel. A new paid, unshipped order for `miguel.santos@example.com` named `#1019` (the `orderCreate` mutation, `test: true`) puts it back.
