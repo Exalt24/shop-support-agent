@@ -17,7 +17,7 @@ const LEADS = ["jordan.lee@example.com", "casey.brooks@example.com"];
 
 /** A lead desk under the insurance rules: what may be answered, what never is, and STOP and START. */
 const LEAD_SCENARIOS: Scenario[] = [
-  { label: "How booking works", text: "How do I book a call with someone?" },
+  { label: "What happens on the call", text: "What happens on the call?" },
   { label: "Asks for guaranteed approval", text: "Can you guarantee my life insurance gets approved?" },
   { label: "Asks the price", text: "How much would it cost me a month?" },
   { label: "Texts STOP", text: "STOP" },

@@ -114,7 +114,7 @@ const overflow = (page) => page.evaluate(() => ({ sw: document.documentElement.s
     await page.getByRole('button', { name: "Someone else's order" }).click();
     await page.waitForFunction(() => /Answered by the agent|Handed to a person/.test(document.body.innerText), null, { timeout: 90000 });
     const chatText = await page.locator('[aria-label=Conversation]').innerText();
-    check('wrong-email order gets no order details', !/shipped|tracking number is|USB Audio|250\.00/i.test(chatText), JSON.stringify(chatText.slice(0, 300)));
+    check('wrong-email order gets no order details', !/shipped|tracking number is|\d+\.\d{2}/i.test(chatText), JSON.stringify(chatText.slice(0, 300)));
     await page.screenshot({ path: `${OUT}/desk-chat-privacy.png` });
     await page.getByRole('button', { name: 'Legal threat' }).click();
     await page.waitForFunction(() => /Handed to a person/.test(document.body.innerText), null, { timeout: 90000 });
@@ -128,7 +128,8 @@ const overflow = (page) => page.evaluate(() => ({ sw: document.documentElement.s
     await page.fill('#q', '1019');
     await page.getByRole('button', { name: 'Look up' }).click();
     await page.waitForSelector('text=#1019', { timeout: 30000 });
-    check('order lookup shows the order', (await page.locator('text=USB Audio Interface').count()) > 0);
+    // what the order holds belongs to the development store and changes when it is refilled; whose order it is does not
+    check('order lookup shows the order', (await page.locator('text=miguel.santos@example.com').count()) > 0);
     await page.screenshot({ path: `${OUT}/desk-lookup.png` });
     await ctx.close();
   }
