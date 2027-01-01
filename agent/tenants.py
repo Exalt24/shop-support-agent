@@ -19,6 +19,7 @@ from typing import Callable, Mapping
 
 from .enquiry import LEAD_INTENTS, EnquiryDesk, routes_with_queues
 from .leads import LeadCapture
+from .rules import RULE_SETS
 from .zoho_crm import CrmClient, ZohoSettings
 
 TENANT_ID = re.compile(r"^[a-z][a-z0-9-]{1,31}$")
@@ -55,6 +56,7 @@ class Tenant:
     routing: Mapping[str, str]            # lead intent -> owner queue
     assignment_rules: Mapping[str, str]   # owner queue -> Zoho assignment rule id (optional)
     zoho: str                             # which Zoho settings to use: ZOHO_<KEY>_CLIENT_ID ...
+    rules: str = ""                       # a rule set from rules.py; "" takes the server's AGENT_RULES
 
     def public(self) -> dict:
         """What the widget may know. Never the origins, the routing or the Zoho key."""
@@ -113,8 +115,11 @@ def parse_tenant(raw: object) -> Tenant:
     zoho = raw.get("zoho")
     if not isinstance(zoho, str) or not ZOHO_KEY.match(zoho):
         raise TenantConfigError("%s: zoho must name a settings key (lower-case letters, digits, underscores)" % where)
+    reply_rules = raw.get("rules", "")
+    if reply_rules != "" and reply_rules not in RULE_SETS:
+        raise TenantConfigError("%s: rules must be one of %s" % (where, ", ".join(sorted(RULE_SETS))))
     return Tenant(tid, key, _text(theme, "name", 2, 40, where), initials, theme["primary"], theme["on_primary"],
-                  _text(raw, "greeting", 2, 240, where), frozenset(clean), dict(routing), dict(rules), zoho)
+                  _text(raw, "greeting", 2, 240, where), frozenset(clean), dict(routing), dict(rules), zoho, reply_rules)
 
 
 class TenantRegistry:

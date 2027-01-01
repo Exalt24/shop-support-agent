@@ -7,10 +7,10 @@ import { api } from "@/lib/client";
 import { clock, reasonText } from "@/lib/format";
 import type { Handoff, Role } from "@/lib/types";
 
-interface Props { store: string; handoff: Handoff; meId: string; role: Role }
+interface Props { store: string; handoff: Handoff; meId: string; role: Role; optedOut: boolean }
 
 /** One clear owner per case: claim first, then reply and resolve. Someone else's case is read-only (admins can override). */
-export default function ReplyBox({ store, handoff, meId, role }: Props) {
+export default function ReplyBox({ store, handoff, meId, role, optedOut }: Props) {
   const router = useRouter();
   const [reply, setReply] = useState("");
   const [note, setNote] = useState("");
@@ -22,7 +22,7 @@ export default function ReplyBox({ store, handoff, meId, role }: Props) {
     setError(null);
     try {
       if (kind === "claim") await api(`/api/t/${store}/handoffs/${handoff.id}/claim`, "POST");
-      else await api(`/api/t/${store}/handoffs/${handoff.id}/resolve`, "POST", { reply, note: note || null });
+      else await api(`/api/t/${store}/handoffs/${handoff.id}/resolve`, "POST", { reply: optedOut ? "" : reply, note: note || null });
       router.refresh();
       setReply("");
       setNote("");
@@ -79,21 +79,25 @@ export default function ReplyBox({ store, handoff, meId, role }: Props) {
 
   return (
     <div className="rounded-xl border border-line-strong bg-surface p-3.5">
+      {optedOut ? (
+        <p className="text-sm text-ink-2">This contact opted out, so nothing can be sent to them from here. Close the case with a note for your team.</p>
+      ) : (<>
       <label htmlFor="reply" className="flex items-center gap-2 text-sm font-medium mb-2">
         <UserCheck size={16} className="text-accent" aria-hidden />
         {others ? `Reply as admin (${handoff.claimed_by_name} has this case)` : "Your reply to the customer"}
       </label>
       <textarea id="reply" value={reply} onChange={(e) => setReply(e.target.value)} rows={4} placeholder="Write the reply the customer will see"
         className="w-full rounded-lg border border-line-strong bg-surface px-3.5 py-2.5 outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 resize-y" />
+      </>)}
       <label htmlFor="note" className="block text-xs font-medium text-ink-3 mt-3 mb-1">Internal note (optional, only your team sees it)</label>
       <input id="note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="What you did, for the next person"
         className="w-full h-10 rounded-lg border border-line-strong bg-surface px-3.5 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/25" />
       {error && <p role="alert" className="mt-2 text-sm text-bad">{error}</p>}
       <div className="mt-3 flex justify-end">
-        <button type="button" onClick={() => run("resolve")} disabled={busy !== null || !reply.trim()}
+        <button type="button" onClick={() => run("resolve")} disabled={busy !== null || (!optedOut && !reply.trim())}
           className="h-10 rounded-lg bg-accent text-white px-4 text-sm font-medium whitespace-nowrap inline-flex items-center gap-2 hover:brightness-110 active:scale-[0.99] disabled:opacity-60">
           {busy === "resolve" ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Send size={16} aria-hidden />}
-          Send reply and resolve
+          {optedOut ? "Close without sending" : "Send reply and resolve"}
         </button>
       </div>
     </div>

@@ -1,4 +1,5 @@
-"""Seed LOCAL DEMO data: two stores, two users, and a week of conversations so the console is not empty.
+"""Seed LOCAL DEMO data: two stores and an insurance lead desk, two users, and a week of conversations so the console
+is not empty.
 
     python -m console_api.seed
 
@@ -83,6 +84,8 @@ Orders ship within 1 business day. Delivery takes 2 to 5 business days.
 All products carry a 24 month warranty against manufacturing faults.
 """
 
+POLICY_C = (HERE / "policy_insurance.md").read_text(encoding="utf-8")
+
 RESOLUTION = ("Hi, I've refunded the second charge by hand and you'll see it back on your card in 3 to 5 days. Sorry about that.",
               "Duplicate charge confirmed in the payment provider, refunded manually.")
 
@@ -107,12 +110,15 @@ def seed(c) -> None:
                    "('dac-dev-store','Dac Dev Store',%s,%s,%s) returning id", (shop, enc, POLICY_A)).fetchone()[0]
     tb = c.execute("insert into tenants (slug, name, shop_domain, shopify_token_enc, policy_md) values "
                    "('northwind-gear','Northwind Gear',%s,%s,%s) returning id", (shop, enc, POLICY_B)).fetchone()[0]
+    # a lead desk under the insurance rule set: same code, the rules and the approved text are the store's own
+    tc = c.execute("insert into tenants (slug, name, shop_domain, shopify_token_enc, policy_md, rules) values "
+                   "('life-agency-demo','Demo Life Agency',%s,%s,%s,'insurance') returning id", (shop, enc, POLICY_C)).fetchone()[0]
     uids = {}
     for email, name, pw in (DEMO_ADMIN, DEMO_AGENT):
         uids[email] = c.execute("insert into users (email, name, password_hash) values (%s,%s,%s) returning id",
                                 (email, name, hash_password(pw))).fetchone()[0]
-    c.execute("insert into memberships values (%s,%s,'admin'),(%s,%s,'agent'),(%s,%s,'admin')",
-              (uids[DEMO_ADMIN[0]], ta, uids[DEMO_AGENT[0]], ta, uids[DEMO_ADMIN[0]], tb))
+    c.execute("insert into memberships values (%s,%s,'admin'),(%s,%s,'agent'),(%s,%s,'admin'),(%s,%s,'admin')",
+              (uids[DEMO_ADMIN[0]], ta, uids[DEMO_AGENT[0]], ta, uids[DEMO_ADMIN[0]], tb, uids[DEMO_ADMIN[0]], tc))
     now = datetime.now(timezone.utc)
     for cust, intent, order, status, mins, msg, reply, steps, reason in HISTORY:
         when = now - timedelta(minutes=mins)
@@ -150,6 +156,17 @@ def seed(c) -> None:
                   (tb, conv, reply, Jsonb({"intent": "policy_question", "action": "replied", "steps": ["triage: intent=policy_question", "guard: passed on attempt 1"]}), when))
 
 
+    # and the lead desk gets one answered question, so its inbox is not empty before the first message
+    when = now - timedelta(hours=4)
+    conv = c.execute("insert into conversations (tenant_id, customer_email, status, intent, created_at, updated_at) "
+                     "values (%s,'casey.brooks@example.com','answered','policy_question',%s,%s) returning id", (tc, when, when)).fetchone()[0]
+    c.execute("insert into messages (tenant_id, conversation_id, sender, body, created_at) values (%s,%s,'customer',%s,%s)",
+              (tc, conv, "Who will I be speaking with?", when))
+    c.execute("insert into messages (tenant_id, conversation_id, sender, body, meta, created_at) values (%s,%s,'agent',%s,%s,%s)",
+              (tc, conv, "You'll speak with a licensed agent, a real person.",
+               Jsonb({"intent": "policy_question", "action": "replied", "steps": ["triage: intent=policy_question", "guard: passed on attempt 1"]}), when))
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--purge", action="store_true", help="remove every demo row and stop")
@@ -159,7 +176,7 @@ def main() -> int:
         if not args.purge:
             seed(c)
         c.commit()
-    print("purged all rows" if args.purge else "seeded: 2 stores, 2 users, %d + 2 conversations. Logins: %s / %s (admin), %s / %s (agent)" % (
+    print("purged all rows" if args.purge else "seeded: 3 stores, 2 users, %d + 3 conversations. Logins: %s / %s (admin), %s / %s (agent)" % (
         len(HISTORY), DEMO_ADMIN[0], DEMO_ADMIN[2], DEMO_AGENT[0], DEMO_AGENT[2]))
     return 0
 

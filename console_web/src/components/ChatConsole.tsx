@@ -2,17 +2,31 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { Bot, CheckCircle2, Hand, Loader2, RotateCcw, Send, ShieldQuestion } from "lucide-react";
+import { Ban, Bot, CheckCircle2, Hand, Loader2, RotateCcw, Send, ShieldQuestion } from "lucide-react";
 import { api } from "@/lib/client";
 import { initials, reasonText } from "@/lib/format";
-import type { ChatReply } from "@/lib/types";
+import type { ChatReply, RuleSet } from "@/lib/types";
 import { Avatar, Card, Chip } from "@/components/ui";
 import AgentTrace from "@/components/inbox/AgentTrace";
 
 const CUSTOMERS = ["miguel.santos@example.com", "priya.nair@example.com", "tom.novak@example.com", "ana.reyes@example.com"];
 
+interface Scenario { label: string; text: string; email?: string }
+
+const LEADS = ["jordan.lee@example.com", "casey.brooks@example.com"];
+
+/** A lead desk under the insurance rules: what may be answered, what never is, and STOP and START. */
+const LEAD_SCENARIOS: Scenario[] = [
+  { label: "How booking works", text: "How do I book a call with someone?" },
+  { label: "Asks for guaranteed approval", text: "Can you guarantee my life insurance gets approved?" },
+  { label: "Asks the price", text: "How much would it cost me a month?" },
+  { label: "Texts STOP", text: "STOP" },
+  { label: "Writes again after STOP", text: "Are you still there?" },
+  { label: "Texts START", text: "START" },
+];
+
 /** Each scenario shows one thing the agent is built to do. The wrong-email one is the privacy check. */
-const SCENARIOS = [
+const SCENARIOS: Scenario[] = [
   { label: "Where is my order?", text: "Hi, where is my order #1019?" },
   { label: "Someone else's order", email: "someone.else@example.com", text: "Where is order 1019? I need it urgently." },
   { label: "Return policy", text: "What is your return window?" },
@@ -23,8 +37,10 @@ const SCENARIOS = [
 
 interface Turn { from: "customer" | "agent"; text: string; reply?: ChatReply }
 
-export default function ChatConsole({ store }: { store: string }) {
-  const [email, setEmail] = useState(CUSTOMERS[0]);
+export default function ChatConsole({ store, rules }: { store: string; rules: RuleSet }) {
+  const people = rules === "insurance" ? LEADS : CUSTOMERS;
+  const scenarios = rules === "insurance" ? LEAD_SCENARIOS : SCENARIOS;
+  const [email, setEmail] = useState(people[0]);
   const [text, setText] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [convId, setConvId] = useState<string | null>(null);
@@ -73,7 +89,7 @@ export default function ChatConsole({ store }: { store: string }) {
             <label htmlFor="customer" className="block text-xs text-ink-3">Chatting as customer</label>
             <select id="customer" value={email} onChange={(e) => { setEmail(e.target.value); reset(); }}
               className="w-full bg-transparent font-medium outline-none -ml-0.5 truncate">
-              {[...new Set([...CUSTOMERS, email])].map((c) => <option key={c} value={c}>{c}</option>)}
+              {[...new Set([...people, email])].map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
           </div>
           <button type="button" onClick={reset} className="h-9 rounded-lg px-3 text-sm font-medium text-ink-2 hover:bg-surface-2 inline-flex items-center gap-2 whitespace-nowrap">
@@ -96,11 +112,17 @@ export default function ChatConsole({ store }: { store: string }) {
               <div key={i} className="ml-auto max-w-[85%] sm:max-w-[70%] rounded-2xl rounded-br-md bg-ink text-white px-4 py-2.5 whitespace-pre-wrap">{t.text}</div>
             ) : (
               <div key={i} className="max-w-[92%] sm:max-w-[80%]">
-                <div className="rounded-2xl rounded-tl-md bg-surface border border-line px-4 py-2.5 whitespace-pre-wrap">{t.text}</div>
+                {t.text && <div className="rounded-2xl rounded-tl-md bg-surface border border-line px-4 py-2.5 whitespace-pre-wrap">{t.text}</div>}
                 {t.reply && (
                   <div className="mt-1.5 ml-1">
                     {t.reply.action === "escalated" ? (
                       <Chip tone="warn"><Hand size={12} aria-hidden />Handed to a person: {reasonText(t.reply.escalation_reason)}</Chip>
+                    ) : t.reply.action === "suppressed" ? (
+                      <Chip><Ban size={12} aria-hidden />Nothing sent: this contact opted out</Chip>
+                    ) : t.reply.action === "opted_out" ? (
+                      <Chip><Ban size={12} aria-hidden />Opted out, one confirmation sent</Chip>
+                    ) : t.reply.action === "opted_in" ? (
+                      <Chip tone="ok"><CheckCircle2 size={12} aria-hidden />Opted back in</Chip>
                     ) : t.reply.action === "held" ? (
                       <Chip><ShieldQuestion size={12} aria-hidden />Waiting for the team</Chip>
                     ) : (
@@ -137,7 +159,7 @@ export default function ChatConsole({ store }: { store: string }) {
           <h2 className="font-semibold text-[15px]">Scenarios</h2>
           <p className="text-sm text-ink-3 mt-0.5">One click sends it.</p>
           <ul className="mt-3 space-y-1.5">
-            {SCENARIOS.map((s) => (
+            {scenarios.map((s) => (
               <li key={s.label}>
                 <button type="button" disabled={busy} onClick={() => send(s.text, s.email)}
                   className="w-full text-left rounded-lg border border-line px-3 py-2 text-sm hover:bg-surface-2 hover:border-line-strong disabled:opacity-60">

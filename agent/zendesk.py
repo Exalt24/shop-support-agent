@@ -46,6 +46,7 @@ MAX_SIGNATURE_AGE = 300.0
 TAG_DRAFT = "ai_draft"
 TAG_ESCALATED = "ai_needs_human"
 TAG_PAUSED = "ai_budget_paused"
+TAG_OPTED_OUT = "ai_opted_out"
 COMMENT_TAG = "ai_c"
 
 
@@ -241,7 +242,7 @@ class LaneConfig:
 
 @dataclass
 class LaneResult:
-    status: str                      # drafted, replied, escalated, paused, skipped, refused, bad_signature, duplicate
+    status: str                      # drafted, replied, escalated, paused, suppressed, skipped, refused, bad_signature, duplicate
     ticket_id: str | None = None
     detail: str = ""
 
@@ -302,12 +303,18 @@ class ZendeskLane:
         message = (last.get("plain_body") or last.get("body") or "").strip()
         refused_before = self._ledger.refusals
         res = self._agent.handle(message, email, conversation_id=f"zd-{ticket_id}")
-        if res.action == "escalated":
+        if res.action == "suppressed":  # opted out: a private note, so a person knows why nothing went out
+            status, public, tag = "suppressed", False, TAG_OPTED_OUT
+            text = "Nothing was sent: this contact opted out of messages." + (
+                f" A person should look: {res.escalation_reason}." if res.escalation_reason else "")
+        elif res.action == "escalated":
             reason = res.escalation_reason or "needs a person"
             paused = self._ledger.refusals > refused_before      # the cap, not an outage, stopped the model
             status, public, tag = ("paused", False, TAG_PAUSED) if paused else ("escalated", False, TAG_ESCALATED)
             text = ("AI paused: today's model spend cap is reached, a person needs to answer this one." if paused
                     else f"AI escalated this to a person: {reason}.")
+            if res.intent == "opt_out":
+                text += " This contact asked us to stop messaging them."
         elif self._cfg.mode == "auto" and res.intent in self._cfg.auto_intents and not res.guard_violations:
             status, public, tag, text = "replied", True, None, res.reply
         else:

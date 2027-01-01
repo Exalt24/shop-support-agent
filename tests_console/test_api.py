@@ -124,8 +124,8 @@ def test_the_audit_log_and_settings_are_admin_only(api):
     assert agent.put("/api/t/store-a/settings/policy", json={"policy_md": "x"}).status_code == 403
     assert admin.get("/api/t/store-a/audit").status_code == 200
     s = admin.get("/api/t/store-a/settings").json()
-    # the token never leaves the server: exactly these four fields, and only a boolean about the connection
-    assert set(s) == {"name", "shop_domain", "token_connected", "policy_md"} and s["token_connected"] is True
+    # the token never leaves the server: exactly these five fields, and only a boolean about the connection
+    assert set(s) == {"name", "shop_domain", "token_connected", "policy_md", "rules"} and s["token_connected"] is True
 
 
 def test_a_chat_turn_is_answered_stored_with_its_steps_and_audited(api):

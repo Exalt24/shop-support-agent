@@ -9,17 +9,20 @@ from __future__ import annotations
 import os
 import re
 from contextlib import asynccontextmanager
+from typing import Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
+from agent.optout import classify
 from agent.shopify import ShopifyError
 
 from . import auth, db
 from .auth import Member, admin_only, member
 from .engine import build_agent, store_shop
 from .memory_store import PgMemory, forget_customer, forget_one, list_for_staff
+from .optout_store import PgOptOuts
 
 EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]+\.[^@\s]{2,}$")
 ORDER_RE = re.compile(r"^#?\d{1,10}$")
@@ -52,12 +55,16 @@ class ChatBody(BaseModel):
 
 
 class ResolveBody(BaseModel):
-    reply: str = Field(min_length=1, max_length=4000)
+    reply: str = Field(default="", max_length=4000)  # empty only for a contact who opted out: nothing is sent
     note: str | None = Field(default=None, max_length=1000)
 
 
 class PolicyBody(BaseModel):
     policy_md: str = Field(max_length=20000)
+
+
+class RulesBody(BaseModel):
+    rules: Literal["shop", "insurance"]
 
 
 # ---- helpers --------------------------------------------------------------------------------------------------
@@ -79,7 +86,7 @@ def user_email(m: Member) -> str:
 
 def tenant_row(m: Member) -> dict:
     with scoped(m) as c:
-        return c.execute("select slug, name, shop_domain, shopify_token_enc, policy_md from tenants where id = %s",
+        return c.execute("select slug, name, shop_domain, shopify_token_enc, policy_md, rules from tenants where id = %s",
                          (m.tenant_id,)).fetchone()
 
 
@@ -203,10 +210,16 @@ def conversation(conv_id: str, m: Member = Depends(member)) -> dict:
         if "invalid input syntax for type uuid" in str(e):
             raise HTTPException(404, "Conversation not found.")
         raise
-    return {"conversation": conv, "messages": msgs, "handoff": hand}
+    return {"conversation": conv, "messages": msgs, "handoff": hand,
+            "opted_out": PgOptOuts(m).opted_out(conv["customer_email"])}
 
 
 # ---- live chat (customer side, run by staff as a simulator) ---------------------------------------------------
+
+@app.get("/api/t/{slug}/chat")
+def chat_setup(m: Member = Depends(member)) -> dict:
+    return {"rules": tenant_row(m)["rules"]}  # the simulator offers the messages that fit the store's kind of business
+
 
 @app.post("/api/t/{slug}/chat")
 def chat(body: ChatBody, request: Request, m: Member = Depends(member)) -> dict:
@@ -230,13 +243,15 @@ def chat(body: ChatBody, request: Request, m: Member = Depends(member)) -> dict:
             conv = c.execute("insert into conversations (tenant_id, customer_email) values (%s, %s) returning id, status",
                              (m.tenant_id, email)).fetchone()
         conv_id, status = str(conv["id"]), conv["status"]
-        c.execute("insert into messages (tenant_id, conversation_id, sender, body) values (%s, %s, 'customer', %s)",
-                  (m.tenant_id, conv_id, message))
-        tenant = c.execute("select slug, name, shop_domain, shopify_token_enc, policy_md from tenants where id = %s",
+        msg_id = c.execute("insert into messages (tenant_id, conversation_id, sender, body) values (%s, %s, 'customer', %s) "
+                           "returning id", (m.tenant_id, conv_id, message)).fetchone()["id"]
+        tenant = c.execute("select slug, name, shop_domain, shopify_token_enc, policy_md, rules from tenants where id = %s",
                            (m.tenant_id,)).fetchone()
 
-    # a case already with a person is not answered over their head
-    if status == "escalated":
+    # a case already with a person is not answered over their head. STOP and an opted-out contact still go to the
+    # engine, which records the one and sends nothing to the other: neither may get the "a person has this" message.
+    stops = PgOptOuts(m)
+    if status == "escalated" and classify(message) != "stop" and not stops.opted_out(email):
         with scoped(m) as c:
             c.execute("insert into messages (tenant_id, conversation_id, sender, body, meta) values (%s, %s, 'agent', %s, %s)",
                       (m.tenant_id, conv_id, HELD_REPLY, Jsonb({"action": "held"})))
@@ -248,24 +263,33 @@ def chat(body: ChatBody, request: Request, m: Member = Depends(member)) -> dict:
     agent = request.app.state.agent_factory(tenant)
     if hasattr(agent, "attach_memory"):  # the memory carries this tenant and this staff member for this one turn
         agent.attach_memory(PgMemory(m, conv_id))
+    if hasattr(agent, "attach_optouts"):
+        agent.attach_optouts(stops)
     result = agent.handle(message, email)
 
     # phase 3: record what happened
     meta ={"intent": result.intent, "action": result.action, "order": result.order_name, "steps": result.steps,
             "guard_violations": list(result.guard_violations), "escalation_reason": result.escalation_reason}
-    new_status = "escalated" if result.action == "escalated" else "answered"
+    quiet = result.action == "suppressed"
+    needs_person = result.action == "escalated" or (quiet and bool(result.escalation_reason))
+    new_status = "escalated" if needs_person or status == "escalated" else "answered"
+    event = {"escalated": "chat.escalated", "opted_out": "chat.opted_out", "opted_in": "chat.opted_in",
+             "suppressed": "chat.suppressed"}.get(result.action, "chat.reply")
     with scoped(m) as c:
-        c.execute("insert into messages (tenant_id, conversation_id, sender, body, meta) values (%s, %s, 'agent', %s, %s)",
-                  (m.tenant_id, conv_id, result.reply, Jsonb(meta)))
+        if quiet:  # nothing is sent, so there is no agent message: what happened is kept on the customer's own
+            c.execute("update messages set meta = %s where id = %s", (Jsonb(meta), msg_id))
+        else:
+            c.execute("insert into messages (tenant_id, conversation_id, sender, body, meta) values (%s, %s, 'agent', %s, %s)",
+                      (m.tenant_id, conv_id, result.reply, Jsonb(meta)))
         c.execute("update conversations set status = %s, intent = %s, order_name = coalesce(%s, order_name), updated_at = now() "
                   "where id = %s", (new_status, result.intent, result.order_name, conv_id))
-        if result.action == "escalated":
+        if needs_person:
             c.execute(
                 "insert into handoffs (tenant_id, conversation_id, reason) values (%s, %s, %s) "
                 "on conflict (conversation_id) do update set status = 'open', reason = excluded.reason, claimed_by = null, "
                 "resolution_note = null, resolved_at = null, created_at = now()",
                 (m.tenant_id, conv_id, result.escalation_reason or "unspecified"))
-        audit(c, m, "agent", "chat.escalated" if result.action == "escalated" else "chat.reply",
+        audit(c, m, "agent", event,
               {"conversation": conv_id, "intent": result.intent, "order": result.order_name,
                "reason": result.escalation_reason, "guard_violations": list(result.guard_violations)})
     return {"conversation_id": conv_id, "reply": result.reply, "action": result.action,
@@ -308,15 +332,23 @@ def claim(handoff_id: str, m: Member = Depends(member)) -> dict:
 def resolve(handoff_id: str, body: ResolveBody, m: Member = Depends(member)) -> dict:
     email = user_email(m)
     with scoped(m) as c:
-        h = c.execute("select id, conversation_id, status, claimed_by from handoffs where id = %s", (handoff_id,)).fetchone()
+        h = c.execute("select h.id, h.conversation_id, h.status, h.claimed_by, c.customer_email from handoffs h "
+                      "join conversations c on c.id = h.conversation_id where h.id = %s", (handoff_id,)).fetchone()
         if not h:
             raise HTTPException(404, "Handoff not found.")
         if h["status"] == "resolved":
             raise HTTPException(409, "Already resolved.")
         if h["claimed_by"] and str(h["claimed_by"]) != m.user_id and m.role != "admin":
             raise HTTPException(409, "This case is claimed by someone else.")
-        c.execute("insert into messages (tenant_id, conversation_id, sender, body, author_id) values (%s, %s, 'human', %s, %s)",
-                  (m.tenant_id, h["conversation_id"], body.reply.strip(), m.user_id))
+        reply = body.reply.strip()
+        opted_out = c.execute("select 1 from opt_outs where contact = %s", (h["customer_email"],)).fetchone() is not None
+        if opted_out and reply:
+            raise HTTPException(409, "This contact opted out, so nothing can be sent to them. Close the case without a reply.")
+        if not opted_out and not reply:
+            raise HTTPException(422, "Write a reply first.")
+        if reply:
+            c.execute("insert into messages (tenant_id, conversation_id, sender, body, author_id) values (%s, %s, 'human', %s, %s)",
+                      (m.tenant_id, h["conversation_id"], reply, m.user_id))
         c.execute("update handoffs set status = 'resolved', claimed_by = coalesce(claimed_by, %s), resolution_note = %s, "
                   "resolved_at = now() where id = %s", (m.user_id, body.note, handoff_id))
         c.execute("update conversations set status = 'resolved', updated_at = now() where id = %s", (h["conversation_id"],))
@@ -423,7 +455,18 @@ def audit_log(m: Member = Depends(admin_only), page: int = 1, per: int = 30, act
 def settings(m: Member = Depends(admin_only)) -> dict:
     t = tenant_row(m)
     return {"name": t["name"], "shop_domain": t["shop_domain"], "token_connected": bool(t["shopify_token_enc"]),
-            "policy_md": t["policy_md"]}
+            "policy_md": t["policy_md"], "rules": t["rules"]}
+
+
+@app.put("/api/t/{slug}/settings/rules")
+def update_rules(body: RulesBody, m: Member = Depends(admin_only)) -> dict:
+    email = user_email(m)
+    with scoped(m) as c:
+        n = c.execute("update tenants set rules = %s, updated_at = now() where id = %s", (body.rules, m.tenant_id)).rowcount
+        if n != 1:
+            raise HTTPException(409, "Not saved.")
+        audit(c, m, email, "rules.update", {"rules": body.rules})
+    return {"ok": True}
 
 
 @app.put("/api/t/{slug}/settings/policy")

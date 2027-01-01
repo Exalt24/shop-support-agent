@@ -22,6 +22,9 @@ against a live WhatsApp Business account: the tests use the stand-in in agent/wh
     A free-form service message is allowed inside the 24 hour customer service window that the customer's own message opens,
     and every reply here answers a message that just arrived.
 
+A sender who texted STOP gets nothing further: the agent returns an empty reply, and a non-text message from them is not
+answered either (optout.py).
+
 Nothing personal is kept: the audit holds counts and kinds, and a handoff ticket carries a hash of the message id, never the
 phone number or the words (see discord_handoff.ticket_from_result).
 """
@@ -84,7 +87,9 @@ def _messages(event: Any) -> list[dict]:
 class WhatsAppDesk:
     def __init__(self, *, app_secret: str, verify_token: str, phone_number_id: str, access_token: str, responder: Responder,
                  http: Transport | None = None, handoff: DiscordHandoff | None = None, audit: Callable[[dict], None] = lambda r: None,
-                 base: str = GRAPH_BASE, sleep: Callable[[float], None] = time.sleep, max_attempts: int = 3):
+                 base: str = GRAPH_BASE, sleep: Callable[[float], None] = time.sleep, max_attempts: int = 3,
+                 muted: Callable[[str], bool] = lambda conversation: False):
+        self._muted = muted  # True for a conversation that opted out
         self._secret, self._verify, self._pid, self._token = app_secret, verify_token, phone_number_id, access_token
         self._responder, self._http, self._handoff, self._audit = responder, http or HttpxTransport(), handoff, audit
         self._base, self._sleep, self._max = base.rstrip("/"), sleep, max_attempts
@@ -116,7 +121,12 @@ class WhatsAppDesk:
         text = (m.get("text") or {}).get("body") if m.get("type") == "text" and isinstance(m.get("text"), dict) else None
         if not isinstance(text, str) or not text.strip():
             self._audit({"whatsapp": "non_text", "type": str(m.get("type", ""))[:20]})
-            self._send(sender, NON_TEXT_REPLY)
+            try:
+                muted = self._muted(conversation_id(sender))
+            except Exception:  # not knowing is treated as opted out
+                muted = True
+            if not muted:
+                self._send(sender, NON_TEXT_REPLY)
             return
         cid = conversation_id(sender)
         try:
@@ -124,10 +134,11 @@ class WhatsAppDesk:
         except Exception:      # a failing agent must not turn into a webhook failure and a week of retries
             self._audit({"whatsapp": "agent_error"})
             return
-        sent = self._send(sender, res.reply)
+        sent = self._send(sender, res.reply) if res.reply else False  # an opted-out sender: there is nothing to send
         escalated = getattr(res, "action", None) == "escalated"
+        needs_person = escalated or bool(getattr(res, "escalation_reason", None))
         posted = None
-        if escalated and self._handoff:
+        if needs_person and self._handoff:
             ticket = ticket_from_result(res, "wa-" + hashlib.sha256(wamid.encode("utf-8")).hexdigest()[:12])
             posted = self._handoff.post(ticket).status if ticket else None
         self._audit({"whatsapp": "handled", "escalated": escalated, "replied": sent, "handoff": posted})

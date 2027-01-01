@@ -23,6 +23,7 @@ export interface ConversationDetail {
   conversation: ConversationRow & { assigned_to: string | null; created_at: string };
   messages: Message[];
   handoff: Handoff | null;
+  opted_out: boolean;
 }
 export interface HandoffRow {
   id: string; conversation_id: string; reason: string; status: "open" | "claimed" | "resolved"; created_at: string;
@@ -43,7 +44,9 @@ export interface OrderView {
   total?: string; currency?: string; items?: string[]; tracking?: string[];
 }
 export interface ProductView { title: string; price: string; currency: string; in_stock: boolean; description: string }
+export type RuleSet = "shop" | "insurance";
 export interface ChatReply {
-  conversation_id: string; reply: string; action: "replied" | "escalated" | "held"; escalation_reason: string | null;
+  conversation_id: string; reply: string;
+  action: "replied" | "escalated" | "held" | "opted_out" | "opted_in" | "suppressed"; escalation_reason: string | null;
   intent: string | null; steps: string[];
 }

@@ -75,6 +75,16 @@ MUTANTS = [
     ("a store cannot erase a customer's notes",
      "grant select, insert, delete on customer_memories to console_app;",
      "grant select, insert on customer_memories to console_app;"),
+    # ---- opt-outs --------------------------------------------------------------------------------------------
+    ("opt-outs readable across stores",
+     "create policy opt_outs_tenant on opt_outs for all\n  using (tenant_id = app_tenant()) with check (tenant_id = app_tenant());",
+     "create policy opt_outs_tenant on opt_outs for all\n  using (true) with check (tenant_id = app_tenant());"),
+    ("an opt-out writable for another store",
+     "create policy opt_outs_tenant on opt_outs for all\n  using (tenant_id = app_tenant()) with check (tenant_id = app_tenant());",
+     "create policy opt_outs_tenant on opt_outs for all\n  using (tenant_id = app_tenant()) with check (true);"),
+    ("START cannot lift an opt-out",
+     "grant select, insert, delete on opt_outs to console_app;",
+     "grant select, insert on opt_outs to console_app;"),
 ]
 
 

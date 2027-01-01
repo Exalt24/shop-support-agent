@@ -19,6 +19,10 @@ import type { AuditEntry } from "@/lib/types";
 export const ACTIONS: Record<string, string> = {
   "chat.reply": "Agent answered",
   "chat.escalated": "Agent handed off",
+  "chat.opted_out": "Contact opted out",
+  "chat.opted_in": "Contact opted back in",
+  "chat.suppressed": "Nothing sent, contact opted out",
+  "rules.update": "Reply rules changed",
   "handoff.claim": "Case claimed",
   "handoff.resolve": "Case resolved",
   "lookup.order": "Order looked up",

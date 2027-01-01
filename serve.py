@@ -19,6 +19,12 @@ and DISCORD_CHANNEL_ID (docs/discord-handoff.md) are set; with DISCORD_PUBLIC_KE
 With WHATSAPP_APP_SECRET, WHATSAPP_VERIFY_TOKEN, WHATSAPP_PHONE_NUMBER_ID and WHATSAPP_ACCESS_TOKEN set, Meta's webhook is
 served at /whatsapp/webhook (docs/whatsapp-lane.md).
 
+AGENT_RULES picks the reply rules (agent/rules.py): "shop", the default, or "insurance", which keeps approval, cover, premiums
+and payouts for a person and answers only from policy_insurance.md. A widget tenant can name its own with "rules".
+
+A message that is just STOP, UNSUBSCRIBE and the like opts the contact out on every front: one confirmation, then "action":
+"suppressed" with an empty reply, which a caller must not send. START opts back in. The record is logs/opt_outs.jsonl.
+
 If SUPPORT_AGENT_KEY is set, requests must carry it in X-Agent-Key. The agent reads orders, so the
 endpoint is not left open by default on any machine that sets a key.
 """
@@ -42,13 +48,16 @@ from agent.core import SupportAgent
 from agent.handoff import Handoffs, handoffs_from_env
 from agent.leads import desk_from_env
 from agent.llm import build_llm
+from agent.optout import FileOptOuts, OptOuts
 from agent.policy import load_policy
+from agent.rules import rule_set
 from agent.shopify import ShopifyAdmin
 from agent.tenants import TenantRegistry, desk_for, zoho_settings_for
 from agent.whatsapp_lane import WhatsAppDesk
 from agent.zoho_crm import ZohoCrmClient
 
 HERE = Path(__file__).resolve().parent
+OPT_OUTS = HERE / "logs" / "opt_outs.jsonl"
 
 
 class SupportRequest(BaseModel):
@@ -62,11 +71,14 @@ WHATSAPP_VARS = ("WHATSAPP_APP_SECRET", "WHATSAPP_VERIFY_TOKEN", "WHATSAPP_PHONE
 
 def build_default_agent(handoff: Handoffs | None = None) -> SupportAgent:
     s = load_settings()
-    return SupportAgent(build_llm(s), ShopifyAdmin(s), load_policy(HERE / "policy.md"),
-                        AuditLog(HERE / "logs" / "audit.jsonl"), enquiry=desk_from_env(), handoff=handoff)
+    rules = rule_set(os.environ.get("AGENT_RULES"))
+    return SupportAgent(build_llm(s), ShopifyAdmin(s), load_policy(HERE / rules.policy_file),
+                        AuditLog(HERE / "logs" / "audit.jsonl"), enquiry=desk_from_env(), handoff=handoff,
+                        rules=rules, optouts=FileOptOuts(OPT_OUTS))
 
 
-def whatsapp_from_env(env: Mapping[str, str], agent: Callable[[], SupportAgent], audit=lambda record: None) -> WhatsAppDesk | None:
+def whatsapp_from_env(env: Mapping[str, str], agent: Callable[[], SupportAgent], audit=lambda record: None,
+                      optouts: OptOuts | None = None) -> WhatsAppDesk | None:
     """None unless all four variables are set; some of them stops the start with what is missing. A WhatsApp sender has no
     email, so the agent answers what needs none and asks for the rest; an escalation opens a ticket like any other."""
     missing = [n for n in WHATSAPP_VARS if not env.get(n)]
@@ -76,7 +88,8 @@ def whatsapp_from_env(env: Mapping[str, str], agent: Callable[[], SupportAgent],
         raise RuntimeError("WhatsApp needs %s as well" % ", ".join(missing))
     return WhatsAppDesk(app_secret=env["WHATSAPP_APP_SECRET"], verify_token=env["WHATSAPP_VERIFY_TOKEN"],
                         phone_number_id=env["WHATSAPP_PHONE_NUMBER_ID"], access_token=env["WHATSAPP_ACCESS_TOKEN"],
-                        responder=lambda text, conversation: agent().handle(text, "", conversation), audit=audit)
+                        responder=lambda text, conversation: agent().handle(text, "", conversation), audit=audit,
+                        muted=optouts.opted_out if optouts else lambda conversation: False)
 
 
 def chat_from_env(env: Mapping[str, str] | None = None, handoff: Handoffs | None = None) -> ChatBackend | None:
@@ -91,17 +104,22 @@ def chat_from_env(env: Mapping[str, str] | None = None, handoff: Handoffs | None
         raise RuntimeError("CHAT_SIGNING_KEY must be set to a random string of at least 32 characters")
     registry = TenantRegistry.from_file(Path(path))
     s = load_settings()
-    llm, shop, policy, audit = build_llm(s), ShopifyAdmin(s), load_policy(HERE / "policy.md"), AuditLog(HERE / "logs" / "audit.jsonl")
+    llm, shop, audit = build_llm(s), ShopifyAdmin(s), AuditLog(HERE / "logs" / "audit.jsonl")
+    optouts = FileOptOuts(OPT_OUTS)
+    # Each tenant's rule set and approved text are read now too, so a bad name or a missing file stops the start.
+    rules = {t.id: rule_set(t.rules or env.get("AGENT_RULES")) for t in registry.tenants}
+    policies = {t.id: load_policy(HERE / rules[t.id].policy_file) for t in registry.tenants}
     # Credentials for every tenant are read now, so a missing variable stops the server at start and not on a visitor's first lead.
     crms = {t.id: ZohoCrmClient(zoho_settings_for(t, env)) for t in registry.tenants}
     return ChatBackend(registry, ConversationSigner(key.encode("utf-8")),
-                       lambda t: SupportAgent(llm, shop, policy, audit, None, desk_for(t, crms[t.id], date.today), handoff=handoff),
+                       lambda t: SupportAgent(llm, shop, policies[t.id], audit, None, desk_for(t, crms[t.id], date.today),
+                                              handoff=handoff, rules=rules[t.id], optouts=optouts),
                        trust_proxy=env.get("CHAT_TRUST_PROXY") == "1")
 
 
 def create_app(agent_factory: Callable[[], SupportAgent] | None = None, api_key: str | None = None,
                chat: ChatBackend | None = None, handoffs: Handoffs | None = None,
-               whatsapp_env: Mapping[str, str] | None = None) -> FastAPI:
+               whatsapp_env: Mapping[str, str] | None = None, optouts: OptOuts | None = None) -> FastAPI:
     app = FastAPI(title="shop-support-agent")
     if chat:
         chat.mount(app)
@@ -113,7 +131,7 @@ def create_app(agent_factory: Callable[[], SupportAgent] | None = None, api_key:
             state["agent"] = agent_factory() if agent_factory else build_default_agent(handoffs)
         return state["agent"]
 
-    whatsapp = whatsapp_from_env(whatsapp_env or {}, agent)
+    whatsapp = whatsapp_from_env(whatsapp_env or {}, agent, optouts=optouts)
     if whatsapp:
         @app.get("/whatsapp/webhook")
         def whatsapp_verify(request: Request):
@@ -151,4 +169,5 @@ def create_app(agent_factory: Callable[[], SupportAgent] | None = None, api_key:
 
 
 _handoffs = handoffs_from_env(os.environ, AuditLog(HERE / "logs" / "audit.jsonl").write)
-app = create_app(chat=chat_from_env(handoff=_handoffs), handoffs=_handoffs, whatsapp_env=os.environ)
+app = create_app(chat=chat_from_env(handoff=_handoffs), handoffs=_handoffs, whatsapp_env=os.environ,
+                 optouts=FileOptOuts(OPT_OUTS))

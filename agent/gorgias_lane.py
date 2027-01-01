@@ -35,7 +35,11 @@ def waiting_message(ticket: Mapping[str, Any]) -> Mapping[str, Any] | None:
 
 def draft_note(message: Mapping[str, Any], result: Any) -> str:
     lines = [MARK % message.get("id")]
-    if result.action == "escalated":
+    if result.action == "suppressed":
+        lines.append("Send nothing: this customer opted out of messages.")
+        if result.escalation_reason:
+            lines.append("Needs a person: %s." % result.escalation_reason)
+    elif result.action == "escalated":
         lines.append("Needs a person: %s. Suggested holding reply:" % result.escalation_reason)
     lines.append(result.reply)
     return "\n".join(lines)

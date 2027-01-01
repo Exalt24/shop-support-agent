@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, Bot, Hand, PanelRight, UserCheck } from "lucide-react";
+import { ArrowLeft, Ban, Bot, Hand, PanelRight, UserCheck } from "lucide-react";
 import { clock, initials, nameFromEmail, reasonText } from "@/lib/format";
 import type { ConversationDetail as Detail, Message, Role } from "@/lib/types";
 import { Avatar, StatusChip } from "@/components/ui";
@@ -86,6 +86,9 @@ export default function ConversationDetail({ detail, store, meId, role, backHref
             <div key={m.id} className="space-y-3">
               {showDay && <div className="text-center text-xs font-medium text-ink-3 py-1">{label}</div>}
               <Bubble m={m} customerName={name} />
+              {m.sender === "customer" && m.meta?.action === "suppressed" && (
+                <Event icon={<Ban size={13} aria-hidden />}>Nothing sent: this contact opted out</Event>
+              )}
               {escalated && <Event icon={<Hand size={13} aria-hidden />}>Handed to your team: {reasonText(m.meta.escalation_reason)}</Event>}
             </div>
           );
@@ -97,7 +100,7 @@ export default function ConversationDetail({ detail, store, meId, role, backHref
 
       {handoff && (
         <div className="shrink-0 border-t border-line bg-surface p-3 sm:p-4">
-          <ReplyBox store={store} handoff={handoff} meId={meId} role={role} />
+          <ReplyBox store={store} handoff={handoff} meId={meId} role={role} optedOut={detail.opted_out} />
         </div>
       )}
     </div>

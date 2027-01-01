@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import {
-  AlertTriangle, BookOpen, ChevronDown, CircleHelp, Hand, ListChecks, Package, ShieldAlert, ShieldCheck, ShoppingBag,
+  AlertTriangle, Ban, BookOpen, ChevronDown, CircleHelp, Hand, ListChecks, Package, ShieldAlert, ShieldCheck, ShoppingBag,
 } from "lucide-react";
 import type { Meta } from "@/lib/types";
 
@@ -13,6 +13,8 @@ interface Step { icon: typeof Package; text: string; tone: Tone }
 export function explain(step: string): Step {
   const s = step.toLowerCase();
   if (s.startsWith("hard escalation")) return { icon: Hand, text: "Matched a rule that always goes to a person, before reading anything else", tone: "warn" };
+  if (s.startsWith("opt-out:")) return { icon: Ban, text: `Opt-out${step.slice(7)}`, tone: "warn" };
+  if (s.startsWith("insurance rule matched")) return { icon: Hand, text: `A subject for a licensed agent (${step.split(": ")[1]}), caught before any model read it`, tone: "warn" };
   if (s.startsWith("triage:")) return { icon: ListChecks, text: `Read the message: ${step.split("intent=")[1]?.replace(/_/g, " ") ?? "classified"}`, tone: "neutral" };
   if (s.startsWith("order lookup: found")) return { icon: Package, text: `Looked up ${step.split("found ")[1]} and the email matched`, tone: "neutral" };
   if (s.startsWith("order lookup: none")) return { icon: Package, text: "No order for this email (same answer as a number that does not exist)", tone: "neutral" };

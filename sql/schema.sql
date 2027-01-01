@@ -37,6 +37,7 @@ create table tenants (
   shop_domain text not null,
   shopify_token_enc text not null,          -- Fernet ciphertext, the key lives in the environment, never here
   policy_md text not null default '',
+  rules text not null default 'shop' check (rules in ('shop', 'insurance')),   -- the reply rule set, see agent/rules.py
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -125,6 +126,14 @@ create unique index customer_memories_one_current on customer_memories (tenant_i
   where superseded_by is null;
 create index customer_memories_lookup on customer_memories (tenant_id, customer_email, observed_at desc);
 
+-- A contact who texted STOP (agent/optout.py). The row is the opt-out; START deletes it.
+create table opt_outs (
+  tenant_id uuid not null references tenants(id) on delete cascade,
+  contact text not null check (contact = lower(contact) and contact <> ''),
+  created_at timestamptz not null default now(),
+  primary key (tenant_id, contact)
+);
+
 -- every column a policy or a hot query touches is indexed
 create index conversations_inbox on conversations (tenant_id, status, updated_at desc);
 create index conversations_email on conversations (tenant_id, customer_email);
@@ -149,6 +158,7 @@ alter table messages enable row level security;     alter table messages force r
 alter table handoffs enable row level security;     alter table handoffs force row level security;
 alter table audit_log enable row level security;    alter table audit_log force row level security;
 alter table customer_memories enable row level security; alter table customer_memories force row level security;
+alter table opt_outs enable row level security;     alter table opt_outs force row level security;
 
 create policy memberships_own on memberships for select using (user_id = app_user());
 create policy users_self on users for select using (id = app_user());
@@ -171,6 +181,9 @@ create policy handoffs_tenant on handoffs for all
 create policy customer_memories_tenant on customer_memories for all
   using (tenant_id = app_tenant()) with check (tenant_id = app_tenant());
 
+create policy opt_outs_tenant on opt_outs for all
+  using (tenant_id = app_tenant()) with check (tenant_id = app_tenant());
+
 -- the audit log is append-only and admin-readable: agents can cause entries, never read or edit them
 create policy audit_admin_read on audit_log for select using (tenant_id = app_tenant() and app_role() = 'admin');
 create policy audit_append on audit_log for insert with check (tenant_id = app_tenant());
@@ -180,10 +193,11 @@ reset role;
 grant usage on schema public to console_app;
 grant select on memberships, users to console_app;
 grant select on tenants to console_app;
-grant update (policy_md, updated_at) on tenants to console_app;
+grant update (policy_md, rules, updated_at) on tenants to console_app;
 grant select, insert, update on conversations, messages, handoffs to console_app;
 grant select, insert on audit_log to console_app;
 grant select, insert, delete on customer_memories to console_app;
 grant update (superseded_by) on customer_memories to console_app;
+grant select, insert, delete on opt_outs to console_app;
 grant usage on sequence audit_log_id_seq to console_app;
 grant execute on function login_lookup(text), app_tenant(), app_user(), app_role() to console_app;

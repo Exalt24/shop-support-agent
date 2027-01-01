@@ -2,11 +2,13 @@ import type { Metadata } from "next";
 import { CheckCircle2, KeyRound, Store } from "lucide-react";
 import { apiGet } from "@/lib/api";
 import PolicyEditor from "@/components/PolicyEditor";
+import RulesPicker from "@/components/RulesPicker";
+import type { RuleSet } from "@/lib/types";
 import { Card, PageHeader } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Settings" };
 
-interface Settings { name: string; shop_domain: string; token_connected: boolean; policy_md: string }
+interface Settings { name: string; shop_domain: string; token_connected: boolean; policy_md: string; rules: RuleSet }
 
 export default async function SettingsPage({ params }: PageProps<"/[store]/settings">) {
   const { store } = await params;
@@ -22,6 +24,12 @@ export default async function SettingsPage({ params }: PageProps<"/[store]/setti
           <div className="flex items-center gap-3"><KeyRound size={16} className="text-ink-3" aria-hidden /><dt className="w-28 text-ink-3">Access</dt>
             <dd className="inline-flex items-center gap-1.5 text-ok"><CheckCircle2 size={15} aria-hidden />{s.token_connected ? "Connected, read-only. The key is stored encrypted and never shown." : "Not connected"}</dd></div>
         </dl>
+      </Card>
+
+      <Card className="p-5 mt-4">
+        <h2 className="font-semibold">Reply rules</h2>
+        <p className="text-sm text-ink-2 mt-0.5 mb-4">What the agent may speak to. STOP and START are handled for every store.</p>
+        <RulesPicker store={store} initial={s.rules} />
       </Card>
 
       <Card className="p-5 mt-4">

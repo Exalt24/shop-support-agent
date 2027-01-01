@@ -6,6 +6,7 @@ from agent.config import Settings, llm_settings_from_env
 from agent.core import SupportAgent
 from agent.llm import build_llm
 from agent.policy import parse_policy
+from agent.rules import rule_set
 from agent.shopify import ShopifyAdmin
 
 from .secrets_store import decrypt_token
@@ -22,4 +23,5 @@ def store_shop(tenant: dict) -> ShopifyAdmin:
 
 def build_agent(tenant: dict) -> SupportAgent:
     s = _settings(tenant)
-    return SupportAgent(build_llm(s), ShopifyAdmin(s), parse_policy(tenant["policy_md"]), audit=None)
+    return SupportAgent(build_llm(s), ShopifyAdmin(s), parse_policy(tenant["policy_md"]), audit=None,
+                        rules=rule_set(tenant.get("rules")))

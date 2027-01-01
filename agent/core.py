@@ -6,6 +6,9 @@ The order of operations is the design:
   3. the model only writes the wording, and the grounding guard refuses any figure or commitment
      the facts do not contain;
   4. anything that fails on the way (a lookup, the model, the guard) ends in a human, never in a guess.
+
+Before all of it comes the opt-out (optout.py): STOP is recorded and confirmed once, and nothing else is sent to that
+contact until START. A business's own rule set (rules.py) is applied to the message and again to the draft.
 """
 from __future__ import annotations
 
@@ -15,12 +18,14 @@ from typing import Callable
 
 from .audit import AuditLog, mask_email
 from .enquiry import EnquiryDesk, EnquiryInfo
-from .escalation import HOLDING_REPLY, decide
+from .escalation import HOLDING_REPLY, decide, hard_reason
 from .gcal_booking import BookingChat
 from .guard import figures, verify_grounded
 from .llm import LLM, LLMError, parse_json
 from .memory import MAX_PER_TURN, Candidate, MemoryStore, clean_candidate, format_hints, last_order_number
+from .optout import START_REPLY, STOP_REPLY, MemoryOptOuts, OptOuts, classify, contact_key
 from .policy import PolicySection, retrieve
+from .rules import SHOP, RuleSet
 from .shopify import Shop, ShopifyError
 
 TRIAGE_SYSTEM = """You triage customer messages for an online store. Reply with ONE JSON object and nothing else:
@@ -59,7 +64,7 @@ NO_PRODUCT_REPLY = "I couldn't find that product in our catalogue. Could you tel
 
 @dataclass
 class Result:
-    action: str  # "replied" or "escalated"
+    action: str  # "replied", "escalated", "opted_out", "opted_in" or "suppressed" (opted out: the reply is empty, send nothing)
     reply: str
     intent: str = "other"
     order_name: str | None = None
@@ -72,8 +77,11 @@ class Result:
 class SupportAgent:
     def __init__(self, llm: LLM, shop: Shop, policy: list[PolicySection], audit: AuditLog | None = None,
                  memory: MemoryStore | None = None, enquiry: EnquiryDesk | None = None, booking: BookingChat | None = None,
-                 handoff: Callable[[Result, str, str], None] | None = None):
+                 handoff: Callable[[Result, str, str], None] | None = None, rules: RuleSet = SHOP,
+                 optouts: OptOuts | None = None):
         self._llm, self._shop, self._policy, self._audit, self._memory = llm, shop, policy, audit, memory
+        self._rules = rules  # the shop set adds nothing; insurance keeps approval, cover, premium and payout for a person
+        self._optouts = optouts if optouts is not None else MemoryOptOuts()  # always on; pass a stored one to keep STOP
         self._enquiry = enquiry  # None: the agent behaves exactly as it did before enquiry routing existed
         self._booking = booking  # None: no appointment booking; a Google Calendar desk adds the booking conversation
         self._handoff = handoff  # None: an escalation is only answered and audited; agent/handoff.py opens the staff ticket
@@ -82,15 +90,19 @@ class SupportAgent:
         """Memory is per request (it carries the tenant and the staff member), so the console attaches it per turn."""
         self._memory = memory
 
+    def attach_optouts(self, optouts: OptOuts) -> None:
+        """The console's record is per store, so it is attached per turn like the memory."""
+        self._optouts = optouts
+
     # -- public -----------------------------------------------------------------------------
 
     def handle(self, message: str, email: str, conversation_id: str | None = None) -> Result:
-        res = self._run(message, email, conversation_id)
+        res = self._opt_gate(message, email, conversation_id) or self._run(message, email, conversation_id)
         try:
             self._capture_lead(res, email, conversation_id)
         except Exception as e:  # the lead is a convenience for the team: whatever goes wrong, the reply is already final
             res.steps.append("lead capture error: %s (the reply is unchanged)" % type(e).__name__)
-        if self._handoff and res.action == "escalated":
+        if self._handoff and (res.action == "escalated" or (res.action == "suppressed" and res.escalation_reason)):
             try:
                 self._handoff(res, conversation_id or email, message)
             except Exception as e:  # the customer already has the holding reply; a ticket that failed to open is recorded
@@ -108,6 +120,43 @@ class SupportAgent:
         return res
 
     # -- internals --------------------------------------------------------------------------
+
+    def _opt_gate(self, message: str, email: str, conversation_id: str | None) -> Result | None:
+        """None for an ordinary message from a contact who has not opted out. A STOP that also carries a legal threat or a
+        dispute still reaches a person, and so does one from a contact already opted out."""
+        contact, asked = contact_key(email, conversation_id), classify(message)
+        res = Result(action="suppressed", reply="", intent="opt_out", escalation_reason=hard_reason(message))
+        try:
+            out = bool(contact) and self._optouts.opted_out(contact)
+        except Exception as e:  # not knowing is treated as opted out: a person looks, nothing is sent
+            res.escalation_reason = "opt-out record unavailable"
+            res.steps.append("opt-out: the record could not be read (%s), nothing sent" % type(e).__name__)
+            return res
+        if not out and asked != "stop":
+            return None
+        if out and asked != "start":
+            res.steps.append("opt-out: this contact opted out, nothing sent")
+            return res
+        try:
+            if not contact:
+                raise ValueError("no contact to record")
+            if out:
+                self._optouts.opt_in(contact)
+            else:
+                self._optouts.opt_out(contact)
+        except Exception as e:  # a confirmation that is not true is never sent
+            res.escalation_reason = "opt-out could not be recorded"
+            res.steps.append("opt-out: not recorded (%s), nothing sent" % type(e).__name__)
+            return res
+        if out:
+            res.action, res.reply, res.intent, res.escalation_reason = "opted_in", START_REPLY, "opt_in", None
+            res.steps.append("opt-out: START received, opted back in")
+            return res
+        res.action, res.reply = "escalated" if res.escalation_reason else "opted_out", STOP_REPLY
+        res.steps.append("opt-out: STOP received before any model call, recorded, one confirmation")
+        if res.escalation_reason:
+            res.steps.append("escalated: " + res.escalation_reason)
+        return res
 
     def _recall(self, email: str, res: Result) -> list:
         if not self._memory:
@@ -183,6 +232,12 @@ class SupportAgent:
             res.steps.append("hard escalation rule matched before triage")
             return self._escalate(res, hard)
 
+        # 1a. the business's own rule set: a subject only a person speaks to never reaches a model
+        ruled = self._rules.match(message)
+        if ruled:
+            res.steps.append("%s rule matched before triage: %s" % (self._rules.name, ruled[0]))
+            return self._escalate(res, "%s: %s question" % (self._rules.name, ruled[0]))
+
         # 1b. appointment booking, when a Google Calendar desk is attached. It runs after the escalation floor (a legal threat still
         # goes to a person) and before triage: the booking conversation is written in code from the calendar's own times, so it
         # needs no model call, no facts and no grounding guard.
@@ -229,7 +284,7 @@ class SupportAgent:
         # 3. facts
         facts: list[str] = []
         try:
-            if res.intent in ("order_status", "return_request"):
+            if res.intent in ("order_status", "return_request") and self._rules.store_lookups:
                 number = re.sub(r"\D", "", str(triage.get("order_number") or ""))
                 from_memory = False
                 if not number:
@@ -261,7 +316,7 @@ class SupportAgent:
                         facts += [s.as_text() for s in retrieve("order changes cancellations unfulfilled", self._policy, k=1)]
                 else:
                     facts += [s.as_text() for s in retrieve("shipping times delivery tracking", self._policy, k=1)]
-            elif res.intent == "policy_question":
+            elif res.intent == "policy_question" or not self._rules.store_lookups:  # approved text only
                 hits = retrieve(message, self._policy)
                 if not hits:
                     return self._escalate(res, "no policy section matched")
@@ -283,6 +338,7 @@ class SupportAgent:
 
         # 4. write the reply, 5. refuse it if it is not grounded
         facts_text = "\n".join(facts)
+        system = ANSWER_SYSTEM + self._rules.prompt
         notes = format_hints(memories)
         notes_block = ("\n\n" + notes) if notes else ""
         allowed_extra = frozenset(figures(message))
@@ -290,12 +346,12 @@ class SupportAgent:
         for attempt in (1, 2):
             try:
                 reply = self._llm.complete(
-                    ANSWER_SYSTEM, "FACTS:\n%s%s\n\nCUSTOMER MESSAGE:\n%s%s" % (facts_text, notes_block, message, feedback),
+                    system, "FACTS:\n%s%s\n\nCUSTOMER MESSAGE:\n%s%s" % (facts_text, notes_block, message, feedback),
                     max_tokens=1500)
             except LLMError as e:
                 res.steps.append("answer failed: %s" % e)
                 return self._escalate(res, "answer generation failed")
-            check = verify_grounded(reply, facts_text, allowed_extra=allowed_extra)
+            check = verify_grounded(reply, facts_text, allowed_extra=allowed_extra, rules=self._rules)
             if check.ok:
                 res.reply = reply
                 res.steps.append("guard: passed on attempt %d" % attempt)
@@ -303,5 +359,7 @@ class SupportAgent:
                 return res
             res.guard_violations = check.violations
             res.steps.append("guard: refused attempt %d (%s)" % (attempt, "; ".join(check.violations)))
+            if check.ruled:
+                return self._escalate(res, "%s: %s in the draft reply" % (self._rules.name, check.ruled))
             feedback = "\n\nYour last reply was refused: %s. Rewrite it using only the FACTS." % "; ".join(check.violations)
         return self._escalate(res, "reply failed the grounding check twice")

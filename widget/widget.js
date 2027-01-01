@@ -245,7 +245,7 @@
         var b = r.body || {};
         if (r.status === 200 && typeof b.reply === "string") {
           token = typeof b.conversation_id === "string" ? b.conversation_id : token;
-          add("bot", b.reply);
+          if (b.reply) add("bot", b.reply); // empty means the visitor opted out: draw nothing
           if (b.awaiting_consent === true) showConsent(); else input.focus();
           return;
         }

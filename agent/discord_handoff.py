@@ -90,7 +90,8 @@ def ticket_from_result(res: Any, ticket_id: str) -> dict | None:
     """The handoff ticket for an escalated turn (core.Result), or None for a turn the agent answered itself.
 
     Only the rule that fired and the intent go in. The customer's message, email and order stay with the helpdesk."""
-    if getattr(res, "action", None) != "escalated":
+    quiet = getattr(res, "action", None) == "suppressed" and getattr(res, "escalation_reason", None)  # nothing sent, staff told
+    if getattr(res, "action", None) != "escalated" and not quiet:
         return None
     enquiry = getattr(res, "enquiry", None)
     return {"id": ticket_id, "queue": getattr(enquiry, "queue", None) or "support",

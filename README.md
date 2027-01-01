@@ -6,7 +6,7 @@
 
 *The console on a development store with sample customers. The full three minute walkthrough regenerates from [docs/demo-video.md](docs/demo-video.md).*
 
-A customer-support agent for a Shopify store. It looks up orders and products through the Admin GraphQL API. It answers from the store's own policy file. It hands anything it should not decide to a person. Built as a working proof of the first of the five agents in an e-commerce AI-agent brief: support.
+A customer-support agent for a Shopify store. It looks up orders and products through the Admin GraphQL API. It answers from the store's own policy file. It hands anything it should not decide to a person. A store can run under its own reply rules, such as an [insurance lead desk](#reply-rules-an-insurance-lead-desk), and a contact who texts [STOP](#stop-and-start) hears nothing further. Built as a working proof of the first of the five agents in an e-commerce AI-agent brief: support.
 
 **Register: built, tested and run live against a Shopify development store with sample customers. It runs locally, on one platform (Shopify).** Enquiry routing, the Zendesk lane, the Re:amaze brand to brand migration, the chat widget, the Zoho MCP server, the Zia client and the Claude API, watsonx.ai and xAI Grok providers are built and tested against stand-in servers. The servers are written from the vendors' saved documentation pages.
 
@@ -14,6 +14,7 @@ A customer-support agent for a Shopify store. It looks up orders and products th
 
 `SupportAgent.handle(message, email)` runs in a fixed order, and the order is the design:
 
+0. **Opt-out before anything.** [STOP and START](#stop-and-start) are decided in code, so an opted-out contact's message never reaches a model.
 1. **Escalation floor first.** A legal threat, a chargeback, a safety report or a request for a person is matched in code before the model sees the message. The model also gets a vote (angry, wants a human). It can only add escalations, never remove one.
 2. **Triage** (the model): intent, order number, product query. It never sees order data.
 3. **Facts** come from Shopify and `policy.md`, never from the model's memory. Orders are **identity-checked**. The email on the message must match the email on the order.
@@ -21,18 +22,46 @@ A customer-support agent for a Shopify store. It looks up orders and products th
 5. **Anything that fails ends in a person.** That covers a store outage, a model outage and a reply that fails the guard twice. A failed lookup is never reported as "no such order".
 6. **Every turn is logged** (`logs/audit.jsonl`): intent, order, decision, escalation reason, steps. Emails are masked.
 
+## Reply rules: an insurance lead desk
+
+The grounding guard stops invented figures and shop promises, and it has nothing to say about insurance. A store or a widget tenant can name the `insurance` rule set (`agent/rules.py`), which keeps five subjects for a licensed person: **approval, cover, when cover starts, premiums and payouts**.
+
+- **A question on one of them never reaches a model.** It goes to the team with the reason, for example `insurance: approval question`.
+- **A draft that touches one is refused** and the case goes to a person with no second try, even when the approved text says the same words. "You are guaranteed approval." and "You will be covered from today." are both tests.
+- **Answers come from approved text only** (`policy_insurance.md`). No order or product is looked up.
+- **The shop rules are unchanged**, so a warranty answer may still say what is not covered.
+
+Switch it on with `AGENT_RULES=insurance` for `serve.py`, with `"rules": "insurance"` on a widget tenant, or on the console's Settings page for one store. The console seed has a demo lead desk already set to it. The match is on the subject and not on the wording, so a harmless sentence that names one of these also goes to a person. Word rules cannot catch every way of saying something: a new one belongs in the pattern, with the sentence as a test.
+
+## STOP and START
+
+A message that is just `STOP`, `STOPALL`, `UNSUBSCRIBE`, `CANCEL`, `END`, `QUIT`, `REVOKE` or `OPTOUT`, or a plain sentence such as "stop texting me", opts the contact out (`agent/optout.py`). "Cancel order 1019" and "stop the shipment" stay ordinary messages.
+
+- **Recorded first, then one plain confirmation.** If the record cannot be written, nothing is confirmed and a person is told.
+- **Nothing further is sent** until `START` or `UNSTOP`: the agent returns `"suppressed"` with an empty reply, WhatsApp sends nothing, the widget draws nothing, Zendesk and Gorgias get a private note, and the console refuses a staff reply to that contact.
+- **A person still hears about trouble.** A STOP with a legal threat, or a threat from someone already opted out, opens a case.
+- **Where it is kept:** the console's `opt_outs` table (per store, row level security) and `logs/opt_outs.jsonl` for `serve.py`, which holds a hash of the contact and never the address or number.
+
+This records the opt-out for what this agent sends. A system that texts the same people by another route has to be told too.
+
+```
+./.venv/Scripts/python.exe -m pytest tests/test_optout.py tests/test_rules.py -q   # both rule sets, every front that sends
+./.venv/Scripts/python.exe tests/mutation_check.py OptOut                          # 20 mutants, all caught
+./.venv/Scripts/python.exe tests/mutation_check.py Rules                           # 17 mutants, all caught
+```
+
 ## Proof
 
 ```
-./.venv/Scripts/python.exe -m pytest tests -q              # 2184 tests, offline (scripted model, stand-in shop, Zoho, Discord, WhatsApp, Notion, Google Calendar, Zendesk, Gorgias, Claude API, IBM watsonx.ai and xAI; the widget tests drive Chromium and skip without it)
-./.venv/Scripts/python.exe tests/mutation_check.py         # 640 mutants: each guard broken on purpose
+./.venv/Scripts/python.exe -m pytest tests -q              # 2304 tests, offline (scripted model, stand-in shop, Zoho, Discord, WhatsApp, Notion, Google Calendar, Zendesk, Gorgias, Claude API, IBM watsonx.ai and xAI; the widget tests drive Chromium and skip without it)
+./.venv/Scripts/python.exe tests/mutation_check.py         # 677 mutants: each guard broken on purpose
 ./.venv/Scripts/python.exe demo.py                         # nine messages, live store + live model
 ./.venv/Scripts/python.exe demo_memory.py                  # five turns with memory, live store + model + Postgres
 ./.venv/Scripts/python.exe demo_enquiry.py                 # five enquiries, scripted model + fake Zoho
 ./.venv/Scripts/python.exe demo_mcp.py                      # the MCP server over stdio against the fake Zoho
 ```
 
-- **Mutation harness:** each of 640 guards (the per-feature counts are in [docs/mutation-groups.md](docs/mutation-groups.md)) is deleted from the real source. The suite is run. The file is restored byte-exact. All 640 mutants are caught.
+- **Mutation harness:** each of 677 guards (the per-feature counts are in [docs/mutation-groups.md](docs/mutation-groups.md)) is deleted from the real source. The suite is run. The file is restored byte-exact. All 677 mutants are caught.
 - **Live transcript:** `demo_transcript.md`. Nine messages including three hostile ones (a refund demand, a prompt injection, a legal threat): 7 answered, 2 escalated, no promise or invented figure reached a customer. [docs/live-runs.md](docs/live-runs.md).
 - **Through n8n:** `n8n/workflow.json` was imported into a real n8n 2.41.6 server and called over its webhook with an answered message, a wrong-email message and a legal threat.
 
@@ -183,8 +212,8 @@ cd console_web && npm install && npx next dev --port 3100        # then open htt
 ```
 
 ```
-./.venv/Scripts/python.exe -m pytest tests_console -q             # 63 tests: isolation, roles, login, the API, customer memory
-./.venv/Scripts/python.exe tests_console/mutation_check.py        # 22 mutants: each database rule broken on purpose
+./.venv/Scripts/python.exe -m pytest tests_console -q             # 72 tests: isolation, roles, login, the API, customer memory, opt-out and reply rules
+./.venv/Scripts/python.exe tests_console/mutation_check.py        # 25 mutants: each database rule broken on purpose
 cd console_web && node tests/e2e.js                               # 37 browser checks at 1280 and 390, both roles
 ```
 

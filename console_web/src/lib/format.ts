@@ -24,6 +24,8 @@ export const INTENT_LABEL: Record<string, string> = {
   return_request: "Return",
   policy_question: "Policy question",
   product_question: "Product question",
+  opt_out: "Opt-out",
+  opt_in: "Opted back in",
   other: "Other",
 };
 
@@ -46,12 +48,15 @@ export const REASON_LABEL: Record<string, string> = {
   "triage failed": "The agent could not read the message",
   "answer generation failed": "The agent could not write a reply",
   "no policy section matched": "No policy covers this",
+  "opt-out record unavailable": "The opt-out record could not be read",
+  "opt-out could not be recorded": "A STOP could not be recorded",
 };
 
 export function reasonText(reason: string | null | undefined): string {
   if (!reason) return "";
   if (REASON_LABEL[reason]) return REASON_LABEL[reason];
   if (reason.startsWith("model flagged:")) return `Flagged by the agent: ${reason.split(":")[1].trim()}`;
+  if (reason.startsWith("insurance:")) return `For a licensed agent: ${reason.slice(10).replace(/ (question|in the draft reply)$/, "").trim()}`;
   return reason;
 }
 
